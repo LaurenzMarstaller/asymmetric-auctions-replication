@@ -17,7 +17,6 @@ from .helpers import (
     trim_bounds,
     padded_trim_pseudo_bounds,
     triweight_kernel,
-    uniform_kernel,
     weighted_kde,
 )
 
@@ -1050,7 +1049,7 @@ class GPV_Estimator_Two_Types_Winner_Only:
         kernel = kernel_func(lags / h) / h
         r_grid = fftconvolve(delta_bin, kernel, mode="same")
         result = np.interp(b_eval, x_grid, r_grid, left=0.0, right=0.0)
-        if kernel_func in (triweight_kernel, uniform_kernel):
+        if kernel_func is triweight_kernel:
             # FFT roundoff and grid interpolation can leak positive density
             # into empty compact-kernel windows, creating enormous inverses.
             # Test the original nodes, without imposing a density threshold.

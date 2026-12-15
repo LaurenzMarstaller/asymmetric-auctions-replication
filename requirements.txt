@@ -1,7 +1,7 @@
 # Tested with CPython 3.14.7 on macOS arm64.
 # Install Python separately, then: python -m pip install -r requirements.txt
 # Exact tested package versions, including dependencies.
--e .[dev]
+-e .
 
 anyio==4.12.1
 appnope==0.1.4 ; platform_system == "Darwin"
@@ -31,7 +31,6 @@ h11==0.16.0
 httpcore==1.0.9
 httpx==0.28.1
 idna==3.11
-iniconfig==2.3.0
 ipykernel==7.1.0
 ipython==9.9.0
 ipython-pygments-lexers==1.1.1
@@ -71,7 +70,6 @@ patsy==1.0.2
 pexpect==4.9.0 ; sys_platform != "win32" and sys_platform != "emscripten"
 pillow==12.1.0
 platformdirs==4.5.1
-pluggy==1.6.0
 prometheus-client==0.24.1
 prompt-toolkit==3.0.52
 psutil==7.2.1
@@ -80,7 +78,6 @@ pure-eval==0.2.3
 pycparser==2.23
 pygments==2.19.2
 pyparsing==3.3.1
-pytest==9.0.2
 python-dateutil==2.9.0.post0
 python-json-logger==4.0.0
 pytz==2025.2
@@ -92,7 +89,6 @@ rfc3339-validator==0.1.4
 rfc3986-validator==0.1.1
 rfc3987-syntax==1.1.0
 rpds-py==0.30.0
-ruff==0.15.0
 scipy==1.17.0
 send2trash==2.1.0
 setuptools==80.9.0

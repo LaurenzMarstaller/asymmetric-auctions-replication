@@ -6,33 +6,14 @@ def triweight_kernel(u: np.ndarray) -> np.ndarray:
     return (35.0 / 32.0) * (1.0 - u**2) ** 3 * (np.abs(u) <= 1)
 
 
-def uniform_kernel(u: np.ndarray) -> np.ndarray:
-    u = np.asarray(u, dtype=float)
-    return 0.5 * (np.abs(u) <= 1)
 
 
-def normal_kernel(u: np.ndarray) -> np.ndarray:
-    u = np.asarray(u, dtype=float)
-    return np.exp(-0.5 * u**2) / np.sqrt(2.0 * np.pi)
 
 
 def get_kernel_spec(kernel_name: str):
-    kernel_key = kernel_name.strip().lower()
-    kernel_map = {
-        "triweight": (triweight_kernel, 1.0),
-        "uniform": (uniform_kernel, 1.0),
-        "normal": (normal_kernel, 5.0),
-        "gaussian": (normal_kernel, 5.0),
-    }
-    try:
-        func, support_radius = kernel_map[kernel_key]
-    except KeyError as exc:
-        raise ValueError(f"Unknown kernel: {kernel_name}") from exc
-    return {
-        "name": kernel_key,
-        "func": func,
-        "support_radius": float(support_radius),
-    }
+    if kernel_name != "triweight":
+        raise ValueError("This replication uses the triweight kernel.")
+    return {"name": "triweight", "func": triweight_kernel, "support_radius": 1.0}
 
 
 def get_kernel(kernel_name: str):
@@ -200,7 +181,7 @@ def weighted_kde(
         weight_total = float(w.sum())
     if weight_total <= 0:
         return np.zeros_like(x_eval, dtype=float)
-    if kernel_func in (triweight_kernel, uniform_kernel) and np.isfinite(x_nodes).all():
+    if kernel_func is triweight_kernel and np.isfinite(x_nodes).all():
         # Compact kernels vanish outside [x-h, x+h]. Evaluate the same weighted
         # sum only there, avoiding grid-by-sample arrays at large sample sizes.
         order = np.argsort(x_nodes)

@@ -47,7 +47,7 @@ def _integral_to(x, y, low, high):
     return float(trapezoid(np.interp(grid, x, y), grid))
 
 
-def density_paper_statistics(summary, pointwise, *, size=5000, support=(0.05, 2.5), lower_cut=0.5):
+def density_statistics(summary, pointwise, *, size=5000, support=(0.05, 2.5), lower_cut=0.5):
     """Six exact saved WMSEs; tail shares integrate saved pointwise MSE × truth.
 
     Boundary interpolation is explicit. Tail shares use the same pointwise-grid
@@ -169,7 +169,7 @@ def plot_symmetry_comparison(density, statistics, output_dir, *, size=5000):
         plt.close(fig)
 
 
-def cdf_paper_statistics(records, references):
+def cdf_statistics(records, references):
     """Paired completion widths, descriptive bracketing and recovered tail mass.
 
     All comparisons use the graph's common sample: every one of the fifteen
@@ -240,7 +240,7 @@ def _sha256(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
-def build_paper_report(
+def build_simulation_report(
     analysis_root,
     *,
     include_density=True,
@@ -251,11 +251,11 @@ def build_paper_report(
 ):
     """Write manuscript-ready tables/statistics and a hashed export mapping.
 
-    Missing requested source tables/settings fail explicitly. CDF-only profiles
+    Missing requested source tables/settings fail explicitly. CDF-only calculations
     set ``include_density=False``. No external manuscript files are overwritten.
     """
     root = Path(analysis_root)
-    output = root / "paper"
+    output = root / "report"
     output.mkdir(parents=True, exist_ok=True)
     inputs, artifacts = [], []
 
@@ -281,7 +281,7 @@ def build_paper_report(
             name: read_csv(root / "simulation_csvs" / f"{name}_metrics.csv")
             for name in ("summary", "pointwise", "density")
         }
-        table, metrics = density_paper_statistics(
+        table, metrics = density_statistics(
             tables["summary"], tables["pointwise"], size=density_l, support=support
         )
         path = output / "symmetry_statistics.csv"
@@ -289,13 +289,6 @@ def build_paper_report(
         artifact(path)
         path = output / "symmetry_prose_statistics.json"
         path.write_text(json.dumps(metrics, indent=2, allow_nan=False) + "\n")
-        artifact(path)
-        pivot = table.pivot(index="estimator", columns="target", values="weighted_mse")
-        lines = [r"\begin{tabular}{lrr}", r"Estimator & Weighted MSE $f_1$ & Weighted MSE $f_2$ \\"]
-        for name in ("pooled", "split", "asymmetric"):
-            lines.append(f"{name.title()} & {pivot.loc[name, 'f1']:.4f} & {pivot.loc[name, 'f2']:.4f}" + r" \\")
-        path = output / "symmetry_table.tex"
-        path.write_text("\n".join([*lines, r"\end{tabular}"]) + "\n")
         artifact(path)
         for path in plot_symmetry_comparison(tables["density"], table, output, size=density_l):
             artifact(path, "figures/simulations/" + path.name)
@@ -328,7 +321,7 @@ def build_paper_report(
         for size, group in records.groupby("L"):
             if len(group) != config["n_sims"] or set(group.seed) != expected_seeds:
                 raise ValueError(f"CDF paper records do not cover the manifest seed grid at L={size}.")
-        stats, tails = cdf_paper_statistics(records, manifest["references"])
+        stats, tails = cdf_statistics(records, manifest["references"])
         for frame, name in ((stats, "cdf_completion_statistics.csv"), (tails, "cdf_tail_mass_statistics.csv")):
             path = output / name
             frame.to_csv(path, index=False)
@@ -336,30 +329,11 @@ def build_paper_report(
         for extension in ("pdf", "png"):
             path = cdf / f"counterfactual_five_methods_paper.{extension}"
             if path.is_file():
-                production_design = (
-                    config["n_sims"] == 10000
-                    and config["seed_start"] == 1
-                    and set(config["l_values"]) == {500, 1250, 2500, 5000, 12500, 25000}
-                )
-                tag = "10000_20261121" if production_design else "validation"
-                artifact(path, f"figures/simulations/counterfactual_five_methods_{tag}.{extension}")
+                artifact(path, f"figure_4.{extension}")
             elif require_paper_figures:
                 raise FileNotFoundError(f"Missing required paper figure: {path}")
     if not inputs:
         raise ValueError("Select density and/or CDF inputs for paper reporting.")
-    audit = root / "numerical_audit" / "grid_audit.json"
-    if audit.exists() and cdf_study_dir is not None:
-        audit_manifest = json.loads(audit.read_text())
-        comparisons = audit.with_name("grid_comparisons.csv")
-        if (
-            not audit_manifest.get("complete")
-            or audit_manifest.get("summary_sha256") != _sha256(Path(cdf_study_dir) / "counterfactual_summary.csv")
-            or not comparisons.exists()
-            or audit_manifest.get("comparisons_sha256") != _sha256(comparisons)
-        ):
-            raise ValueError("Numerical audit is incomplete or does not match the current CDF summary/comparisons.")
-        artifact(comparisons)
-        artifact(audit)
     manifest = {
         "schema_version": 1,
         "inputs": inputs,
@@ -372,34 +346,8 @@ def build_paper_report(
         "tail_error_definition": "Trapezoidal integral of saved pointwise MSE times true density, with interpolated cutoffs.",
         "cdf_sample": "Finite estimates for all five methods and all three compositions.",
     }
-    path = output / "paper_output_manifest.json"
+    path = output / "result_manifest.json"
     path.write_text(json.dumps(manifest, indent=2) + "\n")
     return path
 
 
-def main():
-    """CLI for rebuilding paper artifacts directly from saved analysis tables."""
-    import argparse
-
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("analysis_root", type=Path)
-    parser.add_argument("--cdf-only", action="store_true")
-    parser.add_argument("--density-only", action="store_true")
-    parser.add_argument("--density-l", type=int, default=5000)
-    parser.add_argument("--require-paper-figures", action="store_true")
-    args = parser.parse_args()
-    if args.cdf_only and args.density_only:
-        parser.error("Choose at most one of --cdf-only and --density-only.")
-    print(
-        build_paper_report(
-            args.analysis_root,
-            include_density=not args.cdf_only,
-            cdf_study_dir=None if args.density_only else args.analysis_root / "counterfactuals" / "cdf_study",
-            density_l=args.density_l,
-            require_paper_figures=args.require_paper_figures,
-        )
-    )
-
-
-if __name__ == "__main__":
-    main()

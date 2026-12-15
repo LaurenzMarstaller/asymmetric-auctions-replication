@@ -152,279 +152,128 @@ def _validate_batch(frame, *, size, seeds, path):
         raise ValueError(f"Incomplete, duplicate, or wrong sample-size checkpoint: {path}")
 
 
-def run_cdf_counterfactual_study(dgp, config, output_dir, *, n_jobs=1, stage="all"):
+def run_cdf_counterfactual_study(dgp, config, output_dir, *, n_jobs=1):
     """Compute small resumable checkpoints; analyze-only never fits or samples."""
-    if stage not in {"all", "compute", "analyze"}:
-        raise ValueError("stage must be all, compute or analyze.")
     if isinstance(n_jobs, bool) or int(n_jobs) != n_jobs or n_jobs < 1:
-        raise ValueError("n_jobs must be a positive integer.")
+        raise ValueError('n_jobs must be a positive integer.')
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
-    spec = {"config": asdict(config), "dgp": scientific_configuration(dgp)}
+    spec = {'config': asdict(config), 'dgp': scientific_configuration(dgp)}
     digest = configuration_hash(spec)
     provenance = implementation_provenance(dgp)
-    fingerprint = configuration_hash({"configuration": spec, "implementation": provenance})
-    manifest_path = output_dir/"study_manifest.json"
+    fingerprint = configuration_hash({'configuration': spec, 'implementation': provenance})
+    manifest_path = output_dir / 'study_manifest.json'
     if manifest_path.exists():
         manifest = json.loads(manifest_path.read_text())
-        if manifest["configuration_hash"] != digest:
-            raise ValueError("Existing CDF study configuration differs; use a new directory.")
-        saved = configuration_hash({"configuration": {"config": manifest["config"], "dgp": manifest["dgp"]},
-                                    "implementation": manifest.get("producing_provenance")})
-        if manifest.get("producing_fingerprint") != saved:
-            raise ValueError("Invalid producing fingerprint.")
-        if stage != "analyze" and saved != fingerprint:
-            raise ValueError("Producing implementation changed; use a new directory.")
-        refs = manifest["references"]
-    elif stage == "analyze":
-        raise FileNotFoundError(manifest_path)
+        if manifest['configuration_hash'] != digest:
+            raise ValueError('Existing CDF study configuration differs; use a new directory.')
+        saved = configuration_hash({'configuration': {'config': manifest['config'], 'dgp': manifest['dgp']}, 'implementation': manifest.get('producing_provenance')})
+        if manifest.get('producing_fingerprint') != saved:
+            raise ValueError('Invalid producing fingerprint.')
+        if 'all' != 'analyze' and saved != fingerprint:
+            raise ValueError('Producing implementation changed; use a new directory.')
+        refs = manifest['references']
     else:
-        if any(output_dir.glob("batch_*.csv")):
-            raise ValueError("Checkpoints without producing manifest cannot be resumed.")
+        if any(output_dir.glob('batch_*.csv')):
+            raise ValueError('Checkpoints without producing manifest cannot be resumed.')
         refs = population_references(dgp)
         if implementation_provenance(dgp) != provenance:
-            raise ValueError("Sources changed while computing references.")
-        manifest = {**spec, "configuration_hash": digest, "references": refs,
-                    "producing_provenance": provenance, "producing_fingerprint": fingerprint}
-        manifest_path.write_text(json.dumps(manifest, indent=2)+"\n")
+            raise ValueError('Sources changed while computing references.')
+        manifest = {**spec, 'configuration_hash': digest, 'references': refs, 'producing_provenance': provenance, 'producing_fingerprint': fingerprint}
+        manifest_path.write_text(json.dumps(manifest, indent=2) + '\n')
     _initialize_worker(dgp, config, refs)
     frames = []
     for size in config.l_values:
-        for start in range(config.seed_start, config.seed_start+config.n_sims, config.checkpoint_size):
-            seeds = list(range(start, min(start+config.checkpoint_size, config.seed_start+config.n_sims)))
-            path = output_dir/f"batch_L{size}_seed{start}.csv"
+        for start in range(config.seed_start, config.seed_start + config.n_sims, config.checkpoint_size):
+            seeds = list(range(start, min(start + config.checkpoint_size, config.seed_start + config.n_sims)))
+            path = output_dir / f'batch_L{size}_seed{start}.csv'
             if path.exists():
-                # Preserve the producing float values when rebuilding summaries.
-                # Otherwise a repeated analysis can invalidate an audit's CSV hash.
-                frame = pd.read_csv(path, float_precision="round_trip")
+                frame = pd.read_csv(path, float_precision='round_trip')
                 _validate_batch(frame, size=size, seeds=seeds, path=path)
-            elif stage == "analyze":
-                raise FileNotFoundError(path)
             else:
                 if implementation_provenance(dgp) != provenance:
-                    raise ValueError("Sources changed during computation; refusing mixed-provenance output.")
+                    raise ValueError('Sources changed during computation; refusing mixed-provenance output.')
                 jobs = [(size, seed) for seed in seeds]
                 if n_jobs > 1:
-                    # A fresh pool per checkpoint bounds worker lifetime/memory.
-                    with ProcessPoolExecutor(max_workers=n_jobs, initializer=_initialize_worker,
-                            initargs=(dgp, config, refs), mp_context=multiprocessing.get_context("fork")) as pool:
+                    with ProcessPoolExecutor(max_workers=n_jobs, initializer=_initialize_worker, initargs=(dgp, config, refs), mp_context=multiprocessing.get_context('fork')) as pool:
                         rows = list(pool.map(_study_seed, jobs, chunksize=1))
                 else:
                     rows = list(map(_study_seed, jobs))
                 if implementation_provenance(dgp) != provenance:
-                    raise ValueError("Sources changed during computation; refusing to save checkpoint.")
+                    raise ValueError('Sources changed during computation; refusing to save checkpoint.')
                 frame = pd.DataFrame(rows)
                 _write_csv(frame, path)
-                print(f"CDF study: L={size:,}, replications {seeds[-1]-config.seed_start+1}/{config.n_sims}", flush=True)
+                print(f'CDF study: L={size:,}, replications {seeds[-1] - config.seed_start + 1}/{config.n_sims}', flush=True)
             frames.append(frame)
-    if stage == "compute":
-        return None
-    analysis = {"producing_fingerprint": manifest["producing_fingerprint"], "analysis_provenance": provenance}
-    analyses = output_dir/"analyses"
+    analysis = {'producing_fingerprint': manifest['producing_fingerprint'], 'analysis_provenance': provenance}
+    analyses = output_dir / 'analyses'
     analyses.mkdir(exist_ok=True)
-    (analyses/f"analysis-{configuration_hash(analysis)}.json").write_text(json.dumps(analysis, indent=2)+"\n")
+    (analyses / f'analysis-{configuration_hash(analysis)}.json').write_text(json.dumps(analysis, indent=2) + '\n')
     records = pd.concat(frames, ignore_index=True)
-    _write_csv(records, output_dir/"counterfactual_estimates.csv")
+    _write_csv(records, output_dir / 'counterfactual_estimates.csv')
     summary = summarize_study(records, refs)
-    _write_csv(summary, output_dir/"counterfactual_summary.csv")
+    _write_csv(summary, output_dir / 'counterfactual_summary.csv')
     return summary
 
 
-def plot_cdf_counterfactual_study(output_dir, *, layout="overview"):
-    """Plot saved means/percentiles as an overview, paper layout, or comparison.
-
-    The paper variant uses a vertical layout with print-size fonts and leaves
-    design notes to the manuscript caption. Both variants read the same saved
-    summaries and require no sampling or fitting. The optional comparison
-    preview adds mean errors on symmetric-log axes without changing defaults.
-    """
+def plot_cdf_counterfactual_study(output_dir):
+    """Plot the paper’s counterfactual revenue figure from the saved simulation estimates."""
     from .diagnostics import _get_pyplot
-    if layout not in {"overview", "paper", "comparison"}:
-        raise ValueError("layout must be overview, paper or comparison.")
-    paper_layout = layout == "paper"
     output_dir = Path(output_dir)
-    summary = pd.read_csv(output_dir/"counterfactual_summary.csv")
-    manifest = json.loads((output_dir/"study_manifest.json").read_text())
-    refs = manifest["references"]
-    summary = summary[summary["sample"] == "matched"]
+    summary = pd.read_csv(output_dir / 'counterfactual_summary.csv')
+    manifest = json.loads((output_dir / 'study_manifest.json').read_text())
+    refs = manifest['references']
+    summary = summary[summary['sample'] == 'matched']
     plt = _get_pyplot()
-    styles = {"pessimistic": ("#0072B2", "v", "Pessimistic"),
-              "optimistic": ("#D55E00", "^", "Optimistic"),
-              "support_endpoints": ("#CC79A7", "D", "Support endpoints"),
-              "recovered_endpoints": ("#E69F00", "s", "Recovered endpoints"),
-              "normalize": ("#009E73", "o", "CDF normalized")}
-    if layout == "comparison":
-        # A preview layout: the left column retains the revenue scale; the
-        # right column displays the same completion means relative to truth.
-        # Symmetric-log scaling reveals small errors without changing L or
-        # adding offsets to an estimate.
-        fig, axes = plt.subplots(3, 2, figsize=(11, 8.5), sharex=True, sharey="col")
-        order = ("normalize", "optimistic", "recovered_endpoints", "support_endpoints", "pessimistic")
-        line_styles = {"normalize": "-", "optimistic": "-.", "recovered_endpoints": ":",
-                       "support_endpoints": "-", "pessimistic": "--"}
-        marker_sizes = {"normalize": 4.5, "optimistic": 5.5, "recovered_endpoints": 6,
-                        "support_endpoints": 3.5, "pessimistic": 7}
-        baseline_truth = refs["spa"]["baseline"]
-        composition_truth_label = "True SPA: panel composition"
-        baseline_truth_label = f"True SPA: baseline ({baseline_truth:.4f})"
-        row_names = {"baseline": "Baseline", "add_type1": "Add type 1", "add_type2": "Add type 2"}
-        for (left, right), (composition, counts) in zip(axes, refs["compositions"].items()):
-            group = summary[summary.composition == composition]
-            truth = refs["spa"][composition]
-            left.axhline(truth, color="black", ls="--", lw=1.3, zorder=1, label=composition_truth_label)
-            if composition != "baseline":
-                left.axhline(baseline_truth, color="#777777", ls=":", lw=1.5, zorder=1,
-                             label=baseline_truth_label)
-            else:
-                fpa = group[group.method == "fpa"].sort_values("L")
-                left.plot(fpa.L, fpa["mean"], color="#666666", marker="x", ls=":", lw=1,
-                          zorder=3, label="Observed FPA mean")
-                left.axhline(refs["fpa"], color="#666666", ls="-.", lw=1, zorder=1,
-                             label="True baseline FPA")
-            right.axhline(0, color="black", ls="--", lw=1.3, zorder=1,
-                          label=composition_truth_label)
-            right.set_yscale("symlog", linthresh=1e-4, linscale=1.0, base=10)
-            for method in order:
-                color, marker, label = styles[method]
-                data = group[group.method == method].sort_values("L")
-                x = data.L.to_numpy()
-                mean = data["mean"].to_numpy()
-                appearance = dict(color=color, marker=marker, ms=marker_sizes[method],
-                    ls=line_styles[method], lw=2.2 if method == "support_endpoints" else 1.6,
-                    markerfacecolor=color if method in {"normalize", "support_endpoints"} else "none",
-                    markeredgewidth=1.2, zorder=7 if method == "pessimistic" else 4, label=label)
-                left.fill_between(x, data.p05.to_numpy(), data.p95.to_numpy(), color=color,
-                                  alpha=.08, linewidth=0, zorder=0)
-                left.plot(x, mean, **appearance)
-                if method != "normalize":
-                    right.plot(x, mean-truth, **appearance)
-            prefix = f"{row_names[composition]} ({counts[0]}, {counts[1]})"
-            left.set_title(prefix + ": revenue", fontsize=11)
-            right.set_title(prefix + ": completion error", fontsize=11)
-            left.set_ylabel("Expected revenue", fontsize=10)
-            right.set_ylabel("Mean error (symmetric log)", fontsize=10)
-            for ax in (left, right):
-                ax.set_xscale("log")
-                ticks = manifest["config"]["l_values"]
-                ax.set_xticks(ticks, [f"{n:,}" for n in ticks])
-                ax.tick_params(axis="both", labelsize=9)
-                ax.grid(alpha=.2)
-        for ax in axes[-1]:
-            ax.set_xlabel("Auctions per sample (L)", fontsize=10)
-        # The baseline SPA benchmark appears only in entry panels, so collect
-        # legend artists across the complete figure before imposing its order.
-        legend = {}
-        for ax in axes.ravel():
-            for handle, label in zip(*ax.get_legend_handles_labels()):
-                legend.setdefault(label, handle)
-        labels = [styles[m][2] for m in ("pessimistic", "support_endpoints", "optimistic",
-                                       "recovered_endpoints", "normalize")]
-        labels += [composition_truth_label, baseline_truth_label, "Observed FPA mean", "True baseline FPA"]
-        fig.legend([legend[label] for label in labels], labels, loc="upper center",
-                   bbox_to_anchor=(.5, 1), ncol=3, frameon=False, fontsize=9)
-        fig.text(.06, .015,
-                 "Right: mean minus true SPA revenue for that composition; symmetric-log scale, linear between −0.0001 and +0.0001.\n"
-                 "Left shading: empirical 5th–95th percentiles. Right panels: completion means only; zero is the composition-specific SPA truth.\n"
-                 f"{manifest['config']['n_sims']:,} replications per L; comparisons use draws valid for all 15 SPA estimates. Percentiles are not confidence intervals.",
-                 fontsize=8, va="bottom")
-        fig.tight_layout(rect=(0, .10, 1, .88), h_pad=1.3, w_pad=2.2)
-        paths = []
-        for suffix in ("pdf", "png"):
-            path = output_dir/f"counterfactual_five_methods_comparison.{suffix}"
-            fig.savefig(path, dpi=180)
-            paths.append(path)
-        plt.close(fig)
-        return paths
-    if paper_layout:
-        fig, axes = plt.subplots(3, 1, figsize=(6.3, 7.0), sharex=True, sharey=True)
-    else:
-        fig, axes = plt.subplots(1, 3, figsize=(13.2, 5.5), sharey=True)
-    # Layer the near-coincident completion curves without displacing estimates:
-    # small filled endpoint markers remain visible inside open extremal markers.
-    order = ("normalize", "recovered_endpoints", "optimistic", "support_endpoints", "pessimistic")
-    line_styles = {"normalize": "-", "optimistic": "-.", "recovered_endpoints": ":",
-                   "support_endpoints": "-", "pessimistic": "--"}
-    marker_sizes = {"normalize": 4, "optimistic": 7, "recovered_endpoints": 3,
-                    "support_endpoints": 3, "pessimistic": 7}
-    row_names = {"baseline": "Baseline", "add_type1": "Add one type-1 bidder",
-                 "add_type2": "Add one type-2 bidder"}
-    baseline_truth = refs["spa"]["baseline"]
-    for panel, (ax, (composition, counts)) in enumerate(zip(axes, refs["compositions"].items())):
+    styles = {'pessimistic': ('#0072B2', 'v', 'Pessimistic'), 'optimistic': ('#D55E00', '^', 'Optimistic'), 'support_endpoints': ('#CC79A7', 'D', 'Support endpoints'), 'recovered_endpoints': ('#E69F00', 's', 'Recovered endpoints'), 'normalize': ('#009E73', 'o', 'CDF normalized')}
+    fig, axes = plt.subplots(3, 1, figsize=(6.3, 7.0), sharex=True, sharey=True)
+    order = ('normalize', 'recovered_endpoints', 'optimistic', 'support_endpoints', 'pessimistic')
+    line_styles = {'normalize': '-', 'optimistic': '-.', 'recovered_endpoints': ':', 'support_endpoints': '-', 'pessimistic': '--'}
+    marker_sizes = {'normalize': 4, 'optimistic': 7, 'recovered_endpoints': 3, 'support_endpoints': 3, 'pessimistic': 7}
+    row_names = {'baseline': 'Baseline', 'add_type1': 'Add one type-1 bidder', 'add_type2': 'Add one type-2 bidder'}
+    baseline_truth = refs['spa']['baseline']
+    for panel, (ax, (composition, counts)) in enumerate(zip(axes, refs['compositions'].items())):
         group = summary[summary.composition == composition]
         for method, (color, marker, label) in styles.items():
-            data = group[group.method == method].sort_values("L")
+            data = group[group.method == method].sort_values('L')
             x = data.L.to_numpy()
-            ax.fill_between(x, data.p05.to_numpy(), data.p95.to_numpy(), color=color,
-                            alpha=.08, linewidth=0, zorder=0)
-        truth = refs["spa"][composition]
-        ax.axhline(truth, color="black", ls="--", lw=1.2, zorder=1, label="True SPA revenue")
-        if composition == "baseline":
-            data = group[group.method == "fpa"].sort_values("L")
-            ax.plot(data.L, data["mean"], color="#666666", marker="x", ms=4, ls=":", lw=1,
-                    zorder=2, label="Observed FPA mean")
-            ax.axhline(refs["fpa"], color="#666666", ls="-.", lw=1, zorder=1,
-                       label="True baseline FPA")
-            # These benchmarks genuinely almost coincide. State both values
-            # together instead of artificially separating their horizontal lines.
+            ax.fill_between(x, data.p05.to_numpy(), data.p95.to_numpy(), color=color, alpha=0.08, linewidth=0, zorder=0)
+        truth = refs['spa'][composition]
+        ax.axhline(truth, color='black', ls='--', lw=1.2, zorder=1, label='True SPA revenue')
+        if composition == 'baseline':
+            data = group[group.method == 'fpa'].sort_values('L')
+            ax.plot(data.L, data['mean'], color='#666666', marker='x', ms=4, ls=':', lw=1, zorder=2, label='Observed FPA mean')
+            ax.axhline(refs['fpa'], color='#666666', ls='-.', lw=1, zorder=1, label='True baseline FPA')
             benchmark_label = f"True SPA {truth:.4f}; True FPA {refs['fpa']:.4f}"
         else:
-            ax.axhline(baseline_truth, color="#777777", ls=":", lw=1.2, zorder=1,
-                       label="True baseline SPA")
-            ax.annotate(f"Baseline SPA {baseline_truth:.4f}", xy=(.98, baseline_truth),
-                        xycoords=("axes fraction", "data"), xytext=(0, -5),
-                        textcoords="offset points", ha="right", va="top",
-                        fontsize=9, color="#555555")
-            benchmark_label = f"True SPA {truth:.4f}"
-        ax.annotate(benchmark_label, xy=(.98, truth), xycoords=("axes fraction", "data"),
-                    xytext=(0, -5), textcoords="offset points", ha="right", va="top",
-                    fontsize=9, color="black")
+            ax.axhline(baseline_truth, color='#777777', ls=':', lw=1.2, zorder=1, label='True baseline SPA')
+            ax.annotate(f'Baseline SPA {baseline_truth:.4f}', xy=(0.98, baseline_truth), xycoords=('axes fraction', 'data'), xytext=(0, -5), textcoords='offset points', ha='right', va='top', fontsize=9, color='#555555')
+            benchmark_label = f'True SPA {truth:.4f}'
+        ax.annotate(benchmark_label, xy=(0.98, truth), xycoords=('axes fraction', 'data'), xytext=(0, -5), textcoords='offset points', ha='right', va='top', fontsize=9, color='black')
         for method in order:
             color, marker, label = styles[method]
-            data = group[group.method == method].sort_values("L")
-            ax.plot(data.L, data["mean"], color=color, marker=marker, ms=marker_sizes[method],
-                    ls=line_styles[method], lw=1.8 if method == "support_endpoints" else 1.3,
-                    markerfacecolor="none" if method in {"pessimistic", "optimistic"} else color,
-                    markeredgewidth=1.0, zorder=6 if method == "pessimistic" else 4, label=label)
-        ax.set_title(f"({chr(97+panel)}) {row_names[composition]}: ({counts[0]}, {counts[1]})",
-                     fontsize=11 if paper_layout else 12, loc="left")
-        ax.set_xscale("log")
-        ticks = manifest["config"]["l_values"]
-        ax.set_xticks(ticks, [f"{n:,}" for n in ticks],
-                      rotation=0 if paper_layout else 35, ha="center" if paper_layout else "right")
-        if paper_layout:
-            ax.tick_params(axis="both", labelsize=10)
-        else:
-            ax.set_xlabel("Auctions per sample (L)")
+            data = group[group.method == method].sort_values('L')
+            ax.plot(data.L, data['mean'], color=color, marker=marker, ms=marker_sizes[method], ls=line_styles[method], lw=1.8 if method == 'support_endpoints' else 1.3, markerfacecolor='none' if method in {'pessimistic', 'optimistic'} else color, markeredgewidth=1.0, zorder=6 if method == 'pessimistic' else 4, label=label)
+        ax.set_title(f'({chr(97 + panel)}) {row_names[composition]}: ({counts[0]}, {counts[1]})', fontsize=11, loc='left')
+        ax.set_xscale('log')
+        ticks = manifest['config']['l_values']
+        ax.set_xticks(ticks, [f'{n:,}' for n in ticks], rotation=0, ha='center')
+        ax.tick_params(axis='both', labelsize=10)
         ax.grid(visible=False)
         ax.minorticks_off()
     legend_handles, legend_labels = axes[0].get_legend_handles_labels()
     legend = dict(zip(legend_labels, legend_handles))
-    labels = [styles[method][2] for method in ("pessimistic", "optimistic", "normalize",
-                                              "support_endpoints", "recovered_endpoints")]
-    labels += ["Observed FPA mean"]
+    labels = [styles[method][2] for method in ('pessimistic', 'optimistic', 'normalize', 'support_endpoints', 'recovered_endpoints')]
+    labels += ['Observed FPA mean']
     handles = [legend[label] for label in labels]
-    if paper_layout:
-        axes[-1].set_xlabel("Auctions per sample (L)", fontsize=11)
-        fig.supylabel("Expected revenue", fontsize=11, x=.01)
-        fig.legend(handles, labels, loc="upper center", bbox_to_anchor=(.5, 1),
-                   ncol=2, frameon=False, fontsize=10, handlelength=2.8, columnspacing=2)
-        fig.tight_layout(rect=(.035, .01, 1, .91), h_pad=1.0)
-    else:
-        axes[0].set_ylabel("Expected revenue")
-        fig.legend(handles, labels, loc="upper center", bbox_to_anchor=(.5, 1), ncol=4, frameon=False, fontsize=9)
-        counts = summary[(summary.composition == "baseline") & (summary.method == "normalize")].sort_values("L")
-        count_text = ", ".join(f"{int(row.L):,}: {int(row.valid)}" for row in counts.itertuples())
-        recovery_counts = refs["compositions"]["baseline"]
-        fig.text(.06, .025, f"{manifest['config']['n_sims']} replications per L; matched valid draws (L: count): {count_text}.\n"
-                 "Lines: Monte Carlo means; shading: empirical 5th–95th percentiles. Full bandwidth trimming; CDF-based mass treatments.\n"
-                 f"Primitives are recovered once with ({recovery_counts[0]},{recovery_counts[1]}) bidders. "
-                 "Completion ranges and percentiles are not confidence intervals.",
-                 fontsize=8, va="bottom")
-        fig.tight_layout(rect=(0, .15, 1, .87))
+    axes[-1].set_xlabel('Auctions per sample (L)', fontsize=11)
+    fig.supylabel('Expected revenue', fontsize=11, x=0.01)
+    fig.legend(handles, labels, loc='upper center', bbox_to_anchor=(0.5, 1), ncol=2, frameon=False, fontsize=10, handlelength=2.8, columnspacing=2)
+    fig.tight_layout(rect=(0.035, 0.01, 1, 0.91), h_pad=1.0)
     paths = []
-    for suffix in ("pdf", "png"):
-        stem = "counterfactual_five_methods_paper" if paper_layout else "counterfactual_five_methods"
-        path = output_dir/f"{stem}.{suffix}"
+    for suffix in ('pdf', 'png'):
+        stem = 'counterfactual_five_methods_paper'
+        path = output_dir / f'{stem}.{suffix}'
         fig.savefig(path, dpi=180)
         paths.append(path)
     plt.close(fig)

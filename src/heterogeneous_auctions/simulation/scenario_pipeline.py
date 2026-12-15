@@ -1,39 +1,19 @@
+"""Run the density settings declared in the replication notebook."""
 from __future__ import annotations
-
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Literal
-
 import numpy as np
 import pandas as pd
-
-from .scenario_metrics import (
-    COUNTERFACTUAL_ESTIMATE_COLUMNS,
-    COUNTERFACTUAL_REVENUE_COLUMNS,
-    COUNTERFACTUAL_SOLVER_COLUMNS,
-    DENSITY_COLUMNS,
-    POINTWISE_COLUMNS,
-    SCENARIO_COLUMNS,
-    SUMMARY_COLUMNS,
-    counterfactual_estimate_table,
-    scenario_density_frames,
-    scenario_metric_records,
-    scenario_pointwise_frames,
-)
+from .scenario_metrics import (DENSITY_COLUMNS, POINTWISE_COLUMNS, SUMMARY_COLUMNS,
+                               scenario_density_frames, scenario_metric_records, scenario_pointwise_frames)
 from .simulation_runner import run_simulation
-
-
-ExecutionStage = Literal["all", "compute", "analyze"]
 
 
 @dataclass
 class ScenarioRunResult:
-    summary_csv: Path | None
-    pointwise_csv: Path | None
-    density_csv: Path | None
-    counterfactual_summary_csv: Path | None
-    counterfactual_estimates_csv: Path | None
-    counterfactual_solver_csv: Path | None
+    summary_csv: Path
+    pointwise_csv: Path
+    density_csv: Path
 
 
 @dataclass
@@ -41,20 +21,6 @@ class ScenarioTables:
     summary: pd.DataFrame
     pointwise: pd.DataFrame
     density: pd.DataFrame
-    revenue_summary: pd.DataFrame
-    solver_diagnostics: pd.DataFrame
-    counterfactual_estimates: pd.DataFrame
-
-
-def _empty_tables() -> ScenarioTables:
-    return ScenarioTables(
-        summary=pd.DataFrame(columns=SUMMARY_COLUMNS),
-        pointwise=pd.DataFrame(columns=POINTWISE_COLUMNS),
-        density=pd.DataFrame(columns=DENSITY_COLUMNS),
-        revenue_summary=pd.DataFrame(columns=COUNTERFACTUAL_REVENUE_COLUMNS),
-        solver_diagnostics=pd.DataFrame(columns=COUNTERFACTUAL_SOLVER_COLUMNS),
-        counterfactual_estimates=pd.DataFrame(columns=COUNTERFACTUAL_ESTIMATE_COLUMNS),
-    )
 
 
 def _scenario_meta_from_spec(scenario_id: str, spec: dict) -> dict:
@@ -101,29 +67,9 @@ def _combine(frames: list[pd.DataFrame], columns: list[str]) -> pd.DataFrame:
     return pd.concat(nonempty, ignore_index=True).reindex(columns=columns)
 
 
-def scenario_runner(
-    scenario_id: str,
-    spec: dict,
-    L: int,
-    bandwidth_scalar: float,
-    n_sims: int,
-    seed_start: int = 1,
-    n_jobs: int = 1,
-    progress_every: int = 10,
-    raw_batch_dir: Path | str | None = None,
-    raw_batch_size: int = 50,
-    stage: ExecutionStage = "all",
-    run_counterfactual: bool | None = None,
-    counterfactual_config: dict | None = None,
-    counterfactual_theory_grid_size: int = 1500,
-) -> ScenarioTables:
-    """Compute or analyze one `(scenario, L, bandwidth)` setting.
-
-    A counterfactual-enabled scenario produces ordinary density/MSE tables and
-    counterfactual tables from the same fitted seed records.
-    """
-    if stage not in {"all", "compute", "analyze"}:
-        raise ValueError(f"Unsupported execution stage: {stage!r}")
+def scenario_runner(scenario_id, spec, L, bandwidth_scalar, n_sims, seed_start,
+                    n_jobs, progress_every, raw_batch_dir, raw_batch_size):
+    """Estimate and summarize one density setting, retaining fitted-seed checkpoints."""
     scenario_meta = _scenario_meta_from_spec(scenario_id, spec)
     scenario_meta.update(
         {
@@ -133,13 +79,6 @@ def scenario_runner(
         }
     )
     seeds = list(range(int(seed_start), int(seed_start) + int(n_sims)))
-    counterfactual = (
-        bool(spec.get("counterfactual", False))
-        if run_counterfactual is None
-        else bool(run_counterfactual)
-    )
-    config = dict(counterfactual_config or spec.get("counterfactual_config") or {})
-
     # Matched arms share one DGP, one joint checkpoint and two reporting views.
     source = spec.get("matched_source", spec)
     source_id = source["meta"]["setting"] if "matched_source" in spec else scenario_id
@@ -156,21 +95,15 @@ def scenario_runner(
         n_jobs=int(n_jobs),
         progress_every=int(progress_every),
         bandwidth_scalar=float(bandwidth_scalar),
-        counterfactual=counterfactual,
-        counterfactual_config=config,
-        counterfactual_theory_grid_size=int(counterfactual_theory_grid_size),
+        counterfactual=False,
         raw_batch_dir=raw_batch_dir,
         raw_batch_prefix=f"scenario={source_id}/L={int(L)}/bandwidth={float(bandwidth_scalar):g}",
         raw_batch_size=int(raw_batch_size),
         raw_batch_context={"scenario_id": source_id, "scenario": dict(source["meta"])},
         paired_view=spec.get("paired_view"),
-        compute_missing=stage != "analyze",
-        aggregate=stage != "compute",
+        compute_missing=True,
+        aggregate=True,
     )
-    if stage == "compute":
-        print(f"Saved raw batches for scenario={scenario_id}, L={int(L)}, bandwidth={float(bandwidth_scalar):g}")
-        return _empty_tables()
-
     summary = pd.DataFrame(
         scenario_metric_records(
             sim_out=sim_out,
@@ -195,81 +128,15 @@ def scenario_runner(
     pointwise = _combine(pointwise_frames, POINTWISE_COLUMNS)
     density = _combine(density_frames, DENSITY_COLUMNS)
 
-    revenue_summary = pd.DataFrame(columns=COUNTERFACTUAL_REVENUE_COLUMNS)
-    solver_diagnostics = pd.DataFrame(columns=COUNTERFACTUAL_SOLVER_COLUMNS)
-    estimates = pd.DataFrame(columns=COUNTERFACTUAL_ESTIMATE_COLUMNS)
-    if counterfactual:
-        context = {key: scenario_meta[key] for key in SCENARIO_COLUMNS if key in scenario_meta}
-        context.update(
-            {
-                "L": int(L),
-                "bandwidth_scalar": float(bandwidth_scalar),
-                "n_sims": int(n_sims),
-                "seed_start": int(seed_start),
-                "seed_end": int(seed_start) + int(n_sims) - 1,
-            }
-        )
-        revenue_summary = sim_out["counterfactual_revenue_summary"].assign(**context)
-        revenue_summary["theoretical_revenue_error"] = str(sim_out.get("theoretical_revenue_error", ""))
-        revenue_summary = revenue_summary.reindex(columns=COUNTERFACTUAL_REVENUE_COLUMNS)
-        solver_diagnostics = sim_out["counterfactual_solver_diagnostics"].assign(**context)
-        solver_diagnostics = solver_diagnostics.reindex(columns=COUNTERFACTUAL_SOLVER_COLUMNS)
-        estimates = counterfactual_estimate_table(sim_out["counterfactual_runs_df"], context)
-
-    print(f"Analyzed scenario={scenario_id}, L={int(L)}, bandwidth={float(bandwidth_scalar):g}")
-    return ScenarioTables(
-        summary=summary,
-        pointwise=pointwise,
-        density=density,
-        revenue_summary=revenue_summary,
-        solver_diagnostics=solver_diagnostics,
-        counterfactual_estimates=estimates,
-    )
+    return ScenarioTables(summary, pointwise, density)
 
 
-def scenario_orchestrator(
-    scenario_specs: dict,
-    l_values: list[int],
-    bandwidth_factors: list[float],
-    n_sims: int,
-    seed_start: int = 1,
-    n_jobs: int = 1,
-    progress_every: int = 10,
-    analysis_root: Path | str = Path("outputs/analysis"),
-    scenario_l_values: dict[str, list[int]] | None = None,
-    scenario_bandwidth_factors: dict[str, list[float]] | None = None,
-    raw_batch_dir: Path | str | None = None,
-    raw_batch_size: int = 50,
-    stage: ExecutionStage = "all",
-    counterfactual_bandwidths: list[float] | None = None,
-    counterfactual_config: dict | None = None,
-    counterfactual_theory_grid_size: int = 1500,
-    scenario_settings: dict[str, list[tuple[int, float]]] | None = None,
-) -> ScenarioRunResult:
-    """Run declared settings and optionally build all analysis CSVs.
-
-    ``scenario_settings`` supplies explicit (auction count, bandwidth) pairs,
-    avoiding an unnecessary Cartesian product. The older rectangular arguments
-    remain available for other experiments. Validate the whole plan before work.
-    """
-    if stage not in {"all", "compute", "analyze"}:
-        raise ValueError(f"Unsupported execution stage: {stage!r}")
-    if raw_batch_dir is None:
-        raise ValueError("raw_batch_dir is required so every fitted seed is reproducibly retained.")
-
-    if scenario_settings is not None:
-        if set(scenario_settings) != set(scenario_specs):
-            raise ValueError("scenario_settings must specify exactly the selected scenarios.")
-        if scenario_l_values is not None or scenario_bandwidth_factors is not None:
-            raise ValueError("Use explicit scenario_settings or rectangular scenario overrides, not both.")
-        planned = scenario_settings
-    else:
-        planned = {
-            name: [(size, bandwidth)
-                   for size in (scenario_l_values or {}).get(name, l_values)
-                   for bandwidth in (scenario_bandwidth_factors or {}).get(name, bandwidth_factors)]
-            for name in scenario_specs
-        }
+def scenario_orchestrator(*, scenario_specs, scenario_settings, n_sims, seed_start,
+                          n_jobs, progress_every, analysis_root, raw_batch_dir, raw_batch_size=50):
+    """Run the paper's explicit (auction count, bandwidth) pairs for each scenario."""
+    if set(scenario_settings) != set(scenario_specs):
+        raise ValueError("scenario_settings must specify exactly the selected scenarios.")
+    planned = scenario_settings
     validated = {}
     for name, pairs in planned.items():
         checked = []
@@ -287,56 +154,16 @@ def scenario_orchestrator(
             raise ValueError(f"{name} requires distinct (positive integer L, positive finite bandwidth) pairs.") from exc
         validated[name] = checked
 
-    collected: dict[str, list[pd.DataFrame]] = {
-        "summary": [],
-        "pointwise": [],
-        "density": [],
-        "revenue": [],
-        "estimates": [],
-        "solver": [],
-    }
-    cf_bandwidths = [1.0] if counterfactual_bandwidths is None else [
-        float(value) for value in counterfactual_bandwidths
-    ]
+    collected = {"summary": [], "pointwise": [], "density": []}
     for scenario_id, spec in scenario_specs.items():
-        for l_value, bandwidth in validated[scenario_id]:
-            run_counterfactual = bool(spec.get("counterfactual", False)) and any(
-                np.isclose(bandwidth, value) for value in cf_bandwidths
-            )
-            tables = scenario_runner(
-                scenario_id=scenario_id,
-                spec=spec,
-                L=l_value,
-                bandwidth_scalar=bandwidth,
-                n_sims=int(n_sims),
-                seed_start=int(seed_start),
-                n_jobs=int(n_jobs),
-                progress_every=int(progress_every),
-                raw_batch_dir=raw_batch_dir,
-                raw_batch_size=int(raw_batch_size),
-                stage=stage,
-                run_counterfactual=run_counterfactual,
-                counterfactual_config=counterfactual_config,
-                counterfactual_theory_grid_size=int(counterfactual_theory_grid_size),
-            )
-            collected["summary"].append(tables.summary)
-            collected["pointwise"].append(tables.pointwise)
-            collected["density"].append(tables.density)
-            collected["revenue"].append(tables.revenue_summary)
-            collected["estimates"].append(tables.counterfactual_estimates)
-            collected["solver"].append(tables.solver_diagnostics)
-
-    if stage == "compute":
-        return ScenarioRunResult(None, None, None, None, None, None)
-
-    root = Path(analysis_root)
-    baseline_dir = root / "simulation_csvs"
-    counterfactual_dir = root / "counterfactuals"
+        for size, bandwidth in validated[scenario_id]:
+            tables = scenario_runner(scenario_id, spec, size, bandwidth, int(n_sims), int(seed_start),
+                                     int(n_jobs), int(progress_every), raw_batch_dir, int(raw_batch_size))
+            for name in collected:
+                collected[name].append(getattr(tables, name))
+    folder = Path(analysis_root) / "simulation_csvs"
     return ScenarioRunResult(
-        summary_csv=_write_table(_combine(collected["summary"], SUMMARY_COLUMNS), baseline_dir / "summary_metrics.csv", SUMMARY_COLUMNS),
-        pointwise_csv=_write_table(_combine(collected["pointwise"], POINTWISE_COLUMNS), baseline_dir / "pointwise_metrics.csv", POINTWISE_COLUMNS),
-        density_csv=_write_table(_combine(collected["density"], DENSITY_COLUMNS), baseline_dir / "density_metrics.csv", DENSITY_COLUMNS),
-        counterfactual_summary_csv=_write_table(_combine(collected["revenue"], COUNTERFACTUAL_REVENUE_COLUMNS), counterfactual_dir / "counterfactual_summary.csv", COUNTERFACTUAL_REVENUE_COLUMNS),
-        counterfactual_estimates_csv=_write_table(_combine(collected["estimates"], COUNTERFACTUAL_ESTIMATE_COLUMNS), counterfactual_dir / "counterfactual_estimates.csv", COUNTERFACTUAL_ESTIMATE_COLUMNS),
-        counterfactual_solver_csv=_write_table(_combine(collected["solver"], COUNTERFACTUAL_SOLVER_COLUMNS), counterfactual_dir / "counterfactual_solver_diagnostics.csv", COUNTERFACTUAL_SOLVER_COLUMNS),
+        _write_table(_combine(collected["summary"], SUMMARY_COLUMNS), folder/"summary_metrics.csv", SUMMARY_COLUMNS),
+        _write_table(_combine(collected["pointwise"], POINTWISE_COLUMNS), folder/"pointwise_metrics.csv", POINTWISE_COLUMNS),
+        _write_table(_combine(collected["density"], DENSITY_COLUMNS), folder/"density_metrics.csv", DENSITY_COLUMNS),
     )

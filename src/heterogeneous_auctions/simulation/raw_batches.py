@@ -154,20 +154,6 @@ def read_run_manifest(raw_root: Path | str) -> dict:
     return payload
 
 
-def write_analysis_manifest(raw_root: Path | str, *, code_commit: str = "unknown") -> Path:
-    """Record the analyzing implementation without rewriting producer identity."""
-    producer = read_run_manifest(raw_root)
-    provenance = implementation_provenance()
-    payload = {"schema_version": 1, "run_id": producer["run_id"],
-               "producing_fingerprint": producer.get("producing_fingerprint"),
-               "producing_code_commit": producer["code_commit"],
-               "analysis_code_commit": str(code_commit),
-               "analysis_provenance": provenance}
-    folder = Path(raw_root) / "analyses"
-    folder.mkdir(parents=True, exist_ok=True)
-    path = folder / f"analysis-{configuration_hash(payload)}.json"
-    path.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
-    return path
 
 
 def resolve_calculation_manifest(directory: Path | str, configuration: dict,

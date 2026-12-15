@@ -1,8 +1,9 @@
-# Local data and generated results
-outputs/
+# Downloads, calculated results and local environments
 empirical/data/
 empirical/output/
+empirical/.cache/
 simulation/output/
+simulation/.cache/
 .venv/
 *.egg-info/
 build/
@@ -13,10 +14,3 @@ __pycache__/
 .ruff_cache/
 .ipynb_checkpoints/
 .DS_Store
-*.aux
-*.bbl
-*.blg
-*.fdb_latexmk
-*.fls
-*.out
-*.synctex.gz
