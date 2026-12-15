@@ -1,0 +1,9 @@
+cff-version: 1.2.0
+message: "Please cite the accompanying paper when using this replication code."
+type: software
+title: "Replication package: Structural Estimation of Asymmetric IPV First-Price Auctions with Winner-Only Bids"
+authors:
+  - family-names: Marstaller
+    given-names: Laurenz
+version: 0.1.0
+abstract: "Canonical notebooks, source code and verification outputs for the accompanying manuscript. Private review release; no persistent archive identifier assigned."

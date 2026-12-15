@@ -1,0 +1,41 @@
+figure.facecolor: white
+axes.facecolor: white
+savefig.facecolor: white
+savefig.transparent: False
+
+figure.dpi: 150
+figure.figsize: 10, 6
+savefig.dpi: 180
+savefig.bbox: standard
+savefig.pad_inches: 0
+
+font.family: serif
+font.serif: STIXGeneral, DejaVu Serif
+mathtext.fontset: stix
+
+axes.labelsize: 18
+axes.labelweight: normal
+axes.titlesize: 18
+axes.titleweight: normal
+xtick.labelsize: 16
+ytick.labelsize: 16
+legend.fontsize: 16
+
+axes.spines.top: False
+axes.spines.right: False
+axes.edgecolor: 0.4
+axes.linewidth: 0.6
+
+axes.grid: False
+axes.grid.axis: x
+axes.axisbelow: True
+grid.color: 0.87
+grid.linewidth: 0.8
+grid.linestyle: -
+
+lines.linewidth: 2.4
+lines.markersize: 6
+
+legend.frameon: False
+
+axes.prop_cycle: cycler('color', [(0.0, 0.447, 0.698), (0.0, 0.62, 0.451), (0.902, 0.624, 0.0), (0.478, 0.408, 0.651), (0.835, 0.369, 0.0)])

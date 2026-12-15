@@ -1,0 +1,22 @@
+# Local data and generated results
+outputs/
+empirical/data/
+empirical/output/
+simulation/output/
+.venv/
+*.egg-info/
+build/
+dist/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+.DS_Store
+*.aux
+*.bbl
+*.blg
+*.fdb_latexmk
+*.fls
+*.out
+*.synctex.gz

@@ -1,0 +1,2979 @@
+\input{Preamble.tex}
+% Show the title once; apxproof calls \appendix again at the end of the document.
+\AddToHookNext{cmd/appendix/after}{\section*{\appendixname}}
+
+\title{Structural Estimation of Asymmetric IPV First-Price Auctions with Winner-Only Bids}
+
+\author{Laurenz Marstaller\thanks{laurenz.marstaller@uni-bonn.de}\\
+University of Bonn}
+\date{\today}
+
+\begin{document}
+
+\hypersetup{pageanchor=false}
+\maketitle
+\thispagestyle{empty}
+
+\begin{abstract}
+Auction records often reveal the winning bid, winner type, and bidder counts, but omit losing bids. We study the asymptotic properties of a  \citet{Guerre2000a} (GPV)-style nonparametric estimator of type-specific value distributions in asymmetric independent private values first-price auctions that only draws on that information. A competing-risks representation links observed auction outcomes to the underlying bid distributions and provides the basis for estimation. We establish uniform consistency and explicit convergence rates on fixed compact interior sets under suitable smoothness and bandwidth conditions. The value-density estimator attains the GPV benchmark rate despite additional steps required by winner-only data. We also establish uniform consistency of the estimated CDFs over the full value support. Simulations show that, despite the convergence rate, low bids rarely win in finite samples, making the lower tail difficult to estimate. We examine alternative treatments of poorly observed tails and their implications for counterfactual revenues. An illustration using Polish medical-equipment and pharmaceutical procurement demonstrates implementation and the sensitivity of counterfactual conclusions to tail assumptions.
+\end{abstract}
+
+\vfill
+\noindent \textbf{Keywords:} first-price auctions, nonparametric estimation, asymmetric bidders, order statistics, Kaplan--Meier, competing risks \par
+
+\pagebreak
+\setcounter{page}{1}
+\hypersetup{pageanchor=true}
+
+% =========================================================
+
+\section{Introduction}\label{sec:intro}
+Auctions are widely used to allocate goods and contracts while policies governing auction rules influence both the goods allocations and associated payments. Examples of such policies include excluding certain bidder types (e.g. foreign firms), introducing bid preferences or set-asides, and attracting additional bidders of certain types.\footnote{Examples include provisions for small and medium-sized enterprises (SMEs) in EU and UK procurement rules \citep{EU2014Directive24,UKSI2015_102}, SAFE's ``Made in Europe'' condition \citep{EU_Reg_2025_1106_SAFE}, and proposals for broader procurement requirements \citep{Reuters2026MadeEuropeLaw}.} Quantifying the effects of such changes requires knowledge of auction primitives, particularly the distribution of a good's valuation or cost in the relevant groups.
+
+Yet, in many applications, these distributions must be recovered from censored records that report only the winning bid, the winner's identity or observable type, and bidder counts. A similar ``winner-only'' observation regime arises naturally in Dutch (descending) auctions, where losing bids are unobserved.
+
+These ``winner-only'' observations create a selection problem: a bid is observed only if it exceeds every competing bid.\footnote{We use the standard auction convention (highest bid wins). The procurement case (lowest price wins) is equivalent up to a sign change; see Section~\ref{sec:model}.} Winning bids therefore do not form a representative sample of the submitted bids or the underlying valuations.
+
+Because winning bids are selected, the standard estimator of \citet{Guerre2000a} (GPV) cannot be applied directly: even in the symmetric setting with just one type, GPV estimates individual bid distributions by observing all bids and then subsequently use them to invert the equilibrium first-order condition and construct pseudo-values. With winner-only data, the corresponding bidder-level distributions and densities must first be recovered from the joint distribution of the winning bid and the winner's type.
+
+Building on the winner-only identification and estimation strategy of \citet{brendstrup2003nonparametric}, this paper studies a GPV-style estimator for asymmetric independent private values (IPV) first-price auctions. The estimator uses winning bids and winner types and requires the number of bidders of each type to be known.
+The identification argument and estimation strategy features a competing-risks representation of auctions: each type contributes a latent within-type maximum bid, and we observe the largest of these within-type maxima and its type. After reversing the sign of bids, observing these maxima (minima after the transformation) and their associated types is equivalent to observing the first event time and its cause in a competing-risk model. Independence across types identifies the reverse hazards (density-to-CDF ratios) needed for bid-to-value inversion and the distributions of within-type maxima. We estimate these distributions using a reverse product-limit (Kaplan--Meier) estimator.
+
+The main theoretical contribution is an explicit uniform convergence rate for the estimated type-specific value densities on fixed compact interior sets. The two-step estimator first estimates bid-side objects and constructs pseudo-values, then estimates value densities using product-limit-weighted kernel smoothing and a within-type order-statistic correction.
+Under suitable smoothness and bandwidth conditions, it attains the GPV-style interior rate. Hence, the additional reconstruction and correction do not determine the leading rate.
+When the retained bid region expands toward the full bid support, we also establish global CDF consistency, and thus consistency for many counterfactuals.
+
+The density-rate result leaves open how accurately the estimator recovers values near the support boundaries. Even on a fixed interior set, the constants implicit in the rate bound can differ between settings in which all bids and only the winning bids are observed. We examine finite-sample accuracy in simulations, comparing the winner-only estimator with a full-bid benchmark and studying the roles of symmetry restrictions and asymmetric competition. Because low bids rarely win, relatively few observations inform the lower tail, and trimming further limits estimation near the boundaries. Even in large samples, the estimates are therefore more informative about higher values than lower values. 
+
+The difficulty of estimating the tails also matters for counterfactual revenue. In a second-price auction, the second-highest value determines the payment and can fall outside the region we estimate reliably. We bound expected revenue by varying the unestimated tails while holding the retained interior distributions and the assumed support fixed. Furthermore, we explore different entry scenarios under these different approaches to bound expected revenue and discuss approaches to inference for the resulting bounds. The bounds quantify sensitivity to tail assumptions. Inference that accounts for sampling uncertainty requires further results. 
+Public procurement provides an economically important application: EU public authorities spent around 2.6 trillion euros on goods and services in 2023, roughly 15\% of GDP.\footnote{See \citet{EC2025SWD332}.} Tenders Electronic Daily (TED) typically records winning payments, winner characteristics, and bidder counts, sometimes by type, but not losing bids. 
+We illustrate implementation using Polish medical-equipment and pharmaceutical procurement data from TED. Cost distributions are estimated for two types of bidders, small and medium-sized enterprises (SME) and non-SMEs. The estimated patterns suggest that SMEs have a cost advantage in both industries, but the effect is more pronounced in pharmaceuticals. Second-price payment comparisons across different entry scenarios illustrate the sensitivity to tail assumptions. The exercise shows the use of the proposed estimator with award data and the limitations that originate from unestimated tails, which prevent reliable policy implications.
+
+\paragraph{Literature.}
+Our analysis builds on the nonparametric structural literature for independent, private value (IPV) first-price auctions, particularly the two-step approach of \citet{Guerre2000a} (GPV), which establishes identification and uniform convergence rates when the full vector of bids is observed.
+
+On the identification side, \citet{athey2002identification} provide general results for ``standard'' auction environments, including asymmetric IPV first-price auctions with winning bids, winner identities, and the set of participating bidders observed.
+For broader overviews beyond IPV, including affiliated or common values, and testing, see \citet{athey2007nonparametric}.
+
+Our estimation strategy follows \citet{brendstrup2003nonparametric}, who recover bidder-specific bid distributions from winning bids and winner identities, construct GPV-style pseudo-values, and establish consistency under conditions on the first-stage estimators. We adapt their strategy to data that record the winner's type and the number of bidders of each type. Our recovery step draws on classical identification results for independent competing risks \citep{berman1963note} and on product-limit methods for censored data \citep{kaplan1958nonparametric,aalen1978empirical}. We establish explicit uniform convergence rates for the resulting type-specific value-density estimator on fixed compact interior sets.
+Also closely related is \citet{cherapanamjeri2022estimation} who derive non-asymptotic convergence bounds for bid and value distributions in asymmetric auctions with winner-only data. Whereas their value-CDF estimator is based on maximizing estimated expected utility, we estimate reverse hazards and directly invert the equilibrium first-order condition. Under additional smoothness conditions and for fixed auction environments, we establish faster interior convergence rates for value CDFs and attain the GPV benchmark rate for value densities.
+
+
+In our simulations, low bids rarely win, leaving few observations to inform the lower tail of the value distributions. \citet{menzel2013large} give an asymptotic perspective on this difficulty in symmetric auctions. They show how order-statistic inversion can slow global convergence of the value CDF and derive bounds on convergence rates for symmetric first-price auctions with incomplete bidding data.
+
+Several works use structural models to distinguish among bidder groups to evaluate bid preferences \citep{Krasnokutskaya2011} and set-asides \citep{Athey2013}. Other works use parametric models to study Dutch auctions \citep{laffont1995econometrics,van2008structural}. The closest empirical application in terms of the data is \citet{Croonenbroeck2020}, who use winning bids and bidder characteristics from land auctions to study valuation differences across groups.\footnote{The winning-bid distributions and densities estimated in equations (8)--(9), conditional on winner type, appear to be used directly in equation (4), which requires individual bid distributions and densities. Moreover, even with a correct inversion, within-type maximum valuations are only observed when the respective type wins. It is unclear how this selection across bidder types is accounted for in the order-statistic
+correction in equation (11).}
+
+A closely related and growing field of study is inference in auction models. For the density itself, \citet{MaMarmerShneyerov2019} establish pointwise and uniform inference for the GPV estimator in symmetric first-price auctions, and \citet{ma2021monotonicity} use monotonicity of the inverse bidding strategy to reduce asymptotic variance. For counterfactual revenues and related policy functionals, \citet{zincenko2024estimation} and \citet{andreyanov2021nonparametric} develop inference procedures. Inference in our setting would also need to account for the error introduced by recovering latent bid distributions from winner-only data and is left for future research.
+
+\paragraph{Outline.}
+Section~\ref{sec:model} describes the model and observables.
+Section~\ref{sec:identification} presents the population recovery argument and the winner-only inversion.
+Section~\ref{sec:estimation} presents the estimator.
+Section~\ref{sec:asymptotics} states regularity conditions, uniform interior rates, and global CDF consistency (proofs in Appendix~\ref{app:proofs}).
+Section~\ref{sec:simulations} reports simulations and counterfactual exercises.
+Section~\ref{section:discussion} discusses boundary estimation and possible inference approaches.
+Section~\ref{sec:empirical} applies the estimator to Polish procurement data.
+
+% =========================================================
+\section{Model and observables}\label{sec:model}
+
+\paragraph{Auction environment.}
+Consider a first-price sealed-bid auction with bidder types
+$\mathcal T=\{1,\dots,K\}$. There are $n_\tau\geq1$ bidders of type
+$\tau$ and $N=\sum_{\tau\in\mathcal T}n_\tau\geq2$ bidders in total.
+We treat participation as fixed and exogenous and write
+$n=(n_\tau)_{\tau\in\mathcal T}$ for the vector of counts.
+
+Bidder $(\tau,i)$, $i=1,\dots,n_\tau$, privately observes a value $V_{\tau i}$ drawn from $F_\tau$. Values are independent across bidders, and each $F_\tau$ is absolutely continuous on a common compact support $[\underline v,\bar v]\subset\mathbb R_+$, with density $f_\tau$. The bidder types, bidder counts, and value distributions are common knowledge among bidders.
+
+Bidders are risk-neutral and submit bids $B_{\tau,i}\geq 0$ simultaneously. The highest bidder wins and pays her bid, receiving payoff $v-b$; all other bidders receive zero. A uniform lottery resolves ties. There is no binding reserve price. 
+
+\paragraph{Equilibrium.}
+We examine a pure-strategy Bayesian Nash equilibrium that is symmetric within each observed type. A type-$\tau$ bidder uses a continuous, strictly increasing strategy $\beta_\tau:[\underline v,\bar v]\to[0,\infty)$, with $\beta_\tau\in C^1((\underline v,\bar v))$ and $\beta_\tau'>0$. Let $G_\tau$ and $g_\tau$ denote the cumulative distribution function (CDF) and density of $B_{\tau i}=\beta_\tau(V_{\tau i})$. These bid distributions are atomless, so ties have probability zero.
+
+For every type $\tau$ and every value $v \in [\underline v, \overline v]$, an equilibrium requires
+\[
+\beta_\tau(v)\in\operatorname*{arg\,max}_{b\geq0}
+(v-b)G_\tau(b)^{n_\tau-1}
+\prod_{k\neq\tau}G_k(b)^{n_k}.
+\]
+
+Write $\phi_\tau=\beta_\tau^{-1}$ for the inverse bidding strategy. 
+
+\paragraph{Observables.}
+The sample consists of $L$ independent auctions in an identical environment. In particular, they share the same participation $n$ and type-specific value distributions $\{F_\tau\}_{\tau\in\mathcal T}$. The econometrician knows $n$ and observes the winning bid and the winner's type in each auction $l=1,\dots, L$. Writing $J_l$ for the winner's type, the observation is $D_l^{\mathrm{win}}=(B_l,J_l),
+\qquad B_l:=\max_{\tau\in\mathcal T,1\leq i\leq n_\tau}B_{\tau i l}.$
+
+
+For comparison, the full-bid benchmark observes $D_l^{\mathrm{all}}=\{(\tau,B_{\tau i l}):\tau\in\mathcal T,\ i=1,\dots,n_\tau\}$. In this full-bid benchmark, the homogeneous case $K=1$ gives the standard GPV setting.
+
+\paragraph{Procurement.}
+The auction setting also describes a sealed-bid first-price procurement auction. In procurement, payment flows to the winning bidder rather than the other way around, and the valuation of the procurement object is negative, since it represents the production cost. The bidder with the lowest offer $p$ wins, receives her quoted price $p$ from the buyer, and incurs production cost $c$. The auction setting also describes this situation by setting $b=-p$ and $v=-c$. The winner's payoff is therefore $v-b=p-c$, and the highest transformed bid $b$ corresponds to the lowest quoted price $p$.
+
+% =========================================================
+\section{Identification}\label{sec:identification}
+Identification involves two steps. First, one needs to recover the type-specific bid distributions from the joint distribution of the winning bid $B$ and winner type $J$. Second, one can then use equilibrium bidding strategies to recover the values of the observed bids and subsequently the value distributions $F_\tau$ and $f_\tau$.
+
+\paragraph{Winner selection as a competing-risks problem.}
+The bid distribution $G_\tau$ and density $g_\tau$ of an individual type-$\tau$ bidder cannot be recovered directly from the observed bids, because the data contain only the winning bid and the winner's type.
+
+To focus on the different types, let $B_{\tau,l}^{\max}=\max_{1\leq i\leq n_\tau}B_{\tau,i,l}$ denote each type's latent maximum bid in auction $l$. The winning bid consequently satisfies
+\[
+B_l=\max_{\tau\in\mathcal T}B_{\tau,l}^{\max}.
+\]
+Let $(B,J)$ denote the winning bid and winner type in a generic auction, and suppress the auction index below.
+
+If type $\tau$ wins, that type's maximum is observed. For all other types, we learn only that their maxima lie below $B$. 
+This structure on the observables is a variation of the classical competing-risks model. 
+In a competing-risks model, several potential causes have latent event times, but data collection on causes and events ends when the first event occurs. The data reveal the time and cause of the first event. The remaining latent times are known only to exceed the observed time. The identification problem is to recover the marginal distributions of the latent times from these observations.\footnote{Typical applications include machines that stop operating when the first component fails and mortality from competing causes, such as cancer or heart disease. There, the time and cause of the first event are observed, while the remaining latent event times are censored.}
+In the auction, the largest bid determines the observed outcome. Reversing the sign of bids gives the corresponding earliest-event representation:
+$
+T_\tau:=-B_\tau^{\max},
+\qquad
+T:=\min_{\tau\in\mathcal T}T_\tau=-B,
+\qquad
+J=\arg\min_{\tau\in\mathcal T}T_\tau.
+$
+Bidder types are therefore the competing causes. Under IPV, the within-type maxima of valuations and therefore bids, and hence the transformed times, are independent. This independence allows us to recover their marginal distributions using the classical competing-risks argument \citep{berman1963note}. 
+
+The following lemma shows that we can use densities and have common support not only in valuations, but also in bids.
+
+\begin{lemma}[Bid support and absolute continuity]\label{lem:ac_bids_maxima}
+There exists $\bar b\in(\underline v,\bar v)$ such that, for every $\tau\in\mathcal T$,
+\[
+\beta_\tau(\underline v)=\underline v,
+\qquad \beta_\tau(\bar v)=\bar b.
+\]
+Hence all bid distributions have the same support $[\underline b,\bar b]$, where $\underline b:=\underline v$. The CDFs $G_\tau$ and $G_\tau^{\max}$ are absolutely continuous, with densities satisfying
+\[
+g_\tau^{\max}(b)=n_\tau G_\tau(b)^{n_\tau-1}g_\tau(b)
+\]
+for almost every $b\in(\underline b,\bar b)$.
+\end{lemma}
+\noindent\textit{Proof.} See Appendix~\ref{app:proofs}.
+
+From the joint distribution of $(B,J)$, we identify the type-specific subdistributions and the winning-bid CDF:
+\[
+\Gamma_\tau(b):=\Pr(B\le b,J=\tau),
+\qquad
+H(b):=\Pr(B\le b)=\sum_{\ell\in\mathcal T}\Gamma_\ell(b).
+\]
+Write $\gamma_\tau=\Gamma_\tau'$ for the corresponding subdensity. The subdistribution $\Gamma_\tau$ is the probability that a type $\tau$ wins with a bid of at most $b$.
+
+To gain some intuition for how winning outcomes can reveal the latent bid distributions, imagine lowering a bid $b$ from $\bar b$. An auction remains unresolved at $b$ if no bid exceeds $b$, an event with probability $H(b)$. The ratio $\gamma_\tau(b)/H(b)$ measures the rate at which type $\tau$ wins as the bid $b$ falls, conditional on the auction remaining unresolved. This is the cause-specific hazard in the transformed competing-risks model.
+
+For both a type $\tau$ to win with bid $b$ and an auction not to be resolved at bid $b$, every competing type's maximum must lie below $b$. Under independence, these competing types therefore contribute the same factor to the numerator and denominator:
+\begin{equation}\label{eq:reverse_hazard}
+\begin{aligned}
+r_\tau(b):=\frac{\gamma_\tau(b)}{H(b)}
+&=
+\frac{g_\tau^{\max}(b)\prod_{\ell\neq\tau}G_\ell^{\max}(b)}
+{G_\tau^{\max}(b)\prod_{\ell\neq\tau}G_\ell^{\max}(b)}
+=\frac{g_\tau^{\max}(b)}{G_\tau^{\max}(b)}.
+\end{aligned}
+\end{equation}
+The factors associated with the other bidder types cancel, so that the type-specific reverse hazard rate depends only on the distribution of its own maximum bid. It measures the conditional density of the maximum at $b$, given that all bids of this type lie below $b$.
+
+
+We can solve for the CDF from the top, $G_\tau^{\max}(\bar b)=1$, using these rates. 
+
+\begin{lemma}[Competing-risks inversion for within-type maxima]\label{lem:competing_risks}
+For each $\tau\in\mathcal T$ and $b\in(\underline b,\bar b)$,
+\begin{equation}\label{eq:crm_inversion}
+G_\tau^{\max}(b)
+=\exp\!\left(-\int_{(b,\bar b]}\frac{1}{H(u)}\,d\Gamma_\tau(u)\right).
+\end{equation}
+\end{lemma}
+\noindent\textit{Proof.} By \eqref{eq:reverse_hazard}, $r_\tau=(\log G_\tau^{\max})'=\gamma_\tau/H$ almost everywhere. Integrating from $b$ to $\bar b$, using $G_\tau^{\max}(\bar b)=1$ and $d\Gamma_\tau(u)=\gamma_\tau(u)\,du$, and exponentiating gives \eqref{eq:crm_inversion}.\hfill$\square$
+
+Within-type independence gives $G_\tau^{\max}=G_\tau^{n_\tau}$. The known bidder counts therefore identify individual bid distributions:
+\begin{equation}\label{eq:max_to_individual_cdf}
+G_\tau(b)=\bigl(G_\tau^{\max}(b)\bigr)^{1/n_\tau}.
+\end{equation}
+
+\paragraph{From bids to values.}
+Having recovered the bid distributions, we use the equilibrium first-order condition to recover values. For a type-$\tau$ bidder, the probability of winning with bid $b$ is
+\[
+H_{-\tau}(b):=G_\tau(b)^{n_\tau-1}\prod_{\ell\neq\tau}G_\ell(b)^{n_\ell}.
+\]
+A bidder with value $v$ chooses $x\geq 0$ to maximize $(v-x)H_{-\tau}(x)$. At an interior equilibrium bid $b=\beta_\tau(v)$, the first-order condition is
+\[
+0=-H_{-\tau}(b)+\bigl(\phi_\tau(b)-b\bigr)H_{-\tau}'(b).
+\]
+Solving these first-order conditions gives the bid-to-value inversion in Lemma~\ref{lem:asym_inversion_allbids} (see, e.g., \citet{Athey2006}).
+
+
+\begin{lemma}[Asymmetric first-price inversion]\label{lem:asym_inversion_allbids}
+For each $\tau\in\mathcal T$ and almost every $b\in(\underline b,\bar b)$,
+\begin{equation}\label{eq:asym_inversion_allbids}
+\phi_\tau(b)=b+\Bigg((n_\tau-1)\frac{g_\tau(b)}{G_\tau(b)}
++\sum_{\ell\neq\tau}n_\ell\frac{g_\ell(b)}{G_\ell(b)}\Bigg)^{-1}.
+\end{equation}
+\end{lemma}
+\noindent\textit{Proof.} See Appendix~\ref{app:proofs}.
+
+A bidder shades her bid less when a small increase in the bid yields a larger proportional gain in her chance of winning. 
+
+
+The order-statistic identity $G_\ell^{\max}=G_\ell^{n_\ell}$ gives
+\[
+r_\ell(b)
+=
+\frac{g_\ell^{\max}(b)}{G_\ell^{\max}(b)}
+=
+n_\ell\frac{g_\ell(b)}{G_\ell(b)}.
+\]
+Equation~\eqref{eq:reverse_hazard} identifies $r_\ell$ directly from $(B,J)$. Substituting $g_\ell/G_\ell=r_\ell/n_\ell$ into \eqref{eq:asym_inversion_allbids} yields
+\begin{equation}\label{eq:winneronly_inversion}
+\phi_\tau(b)
+=
+b+\left(
+\frac{n_\tau-1}{n_\tau}r_\tau(b)
++
+\sum_{\ell\neq\tau}r_\ell(b)
+\right)^{-1}.
+\end{equation}
+
+Equation~\eqref{eq:winneronly_inversion} identifies $\phi_\tau$ almost everywhere, and continuity determines it on the entire bid support. Since bidding is strictly increasing, a type-$\tau$ bidder's bid is at most $b$ exactly when her value is at most $\phi_\tau(b)$. Thus
+\[
+F_\tau\!\left(\phi_\tau(b)\right)=G_\tau(b).
+\]
+Both $\phi_\tau$ and $G_\tau$ are identified, and $\phi_\tau$ maps the bid support onto the value support. This identifies $F_\tau$ throughout its support.
+
+\begin{theorem}[Point identification from winner-only outcomes]\label{thm:identification_winneronly}
+Given the known bidder counts $n$, the joint distribution of $(B,J)$
+point identifies the type-specific value distributions
+$\{F_\tau\}_{\tau\in\mathcal T}$.
+\end{theorem}
+\noindent\textit{Proof.} See Appendix~\ref{app:proofs}.
+
+\paragraph{A winner-only analog of the GPV inversion.}
+With $K=1$ and $n_1=N$, the within-type maximum-bid distribution is the winning-bid CDF ($H=G^N$) and there are no competing risks. The usual GPV inversion can therefore be written directly using the winning-bid distribution:
+\begin{align}
+\phi(b)
+&=b+\frac{1}{N-1}\frac{G(b)}{g(b)}
+=b+\frac{N}{N-1}\frac{H(b)}{H'(b)}.\label{eq:gpv_inversion}
+\end{align}
+Under symmetry, $H$ thus identifies both $G=H^{1/N}$ and $\phi$, and hence the common value distribution. With several bidder types, $H$ combines their bid distributions in a single product. 
+
+\paragraph{Implications for Estimation.} The competing-risks formula also indicates why lower-tail estimation can be difficult. A winning bid lies below $b$ only when every bid does, so $H(b)=\prod_\tau G_\tau(b)^{n_\tau}$ is small in the lower tail, and the expected reverse-time risk-set size is $LH(b)$. In \eqref{eq:crm_inversion}, increments of $\Gamma_\tau$ are weighted by $1/H$. Small absolute estimation errors can therefore be magnified in recovering $\log G_\tau^{\max}$ where $H$ is small. Recovering individual bid distributions from maxima can amplify errors further: for $n_\tau>1$, the derivative of $x^{1/n_\tau}$ diverges as $x\downarrow0$. These mechanisms motivate the fixed-interior scope of the rate analysis.
+
+The lack of observations at the bottom of the distribution induces failure of Lipschitz continuity of the inverse map from observables to primitives \citep{menzel2013large}. For the maximum of $n>1$ i.i.d.\ valuations, the inversion takes the form $F(v)=G(v)^{1/n}$, where $G$ is the CDF of that maximum; the derivative of the root transformation diverges as $G(v)\downarrow0$. This does not preclude convergence, but it makes global tail recovery substantially more difficult.
+
+% =========================================================
+\section{Estimation}\label{sec:estimation}
+
+The estimator follows the identification argument in Section~\ref{sec:identification}. In the first step, we use a finite-sample analog of \eqref{eq:crm_inversion} to estimate the within-type maximum-bid CDFs $G_\tau^{\max}$, and we also estimate the reverse hazards $r_\tau$ to substitute them into \eqref{eq:winneronly_inversion}. This yields the inverse bidding maps $\widehat\phi_\tau$, which convert bids into pseudo-values. In the second step, we weight the pseudo-values using $\widehat G_\tau^{\max}$ to estimate the distributions of within-type maximum values. Then, an order-statistic correction estimates the individual value CDFs $F_\tau$ and densities $f_\tau$.
+
+Appendix~\ref{app:gpv-benchmark} describes the full-bid GPV estimator used as a simulation benchmark.
+
+\paragraph{Step 1. Estimate bid-side objects and construct pseudo-values.}
+We first estimate $G_\tau^{\max}$ using a finite-sample analogue of the competing-risks inversion in \eqref{eq:crm_inversion},  a reverse-time Kaplan--Meier estimator, 
+
+Let $b_1<\cdots<b_M$ be the distinct winning bids, and define
+\[
+\begin{aligned}
+Y_m&:=\#\{l:B_l\le b_m\},\\
+d_{\tau,m}&:=\#\{l:B_l=b_m,\ J_l=\tau\}.
+\end{aligned}
+\]
+The reverse-hazard increments are
+\begin{equation}\label{eq:revhaz_increment_step3}
+\Delta\widehat R_\tau(b_m):=\frac{d_{\tau,m}}{Y_m}.
+\end{equation}
+Among the $Y_m$ auctions still unresolved at $b_m$, $d_{\tau,m}$ are won by a $b_m$ bid of type-$\tau$. The factor $1-\Delta\widehat R_\tau(b_m)$ estimates the conditional probability that the maximum bid of type $\tau$ lies strictly below $b_m$, given that it does not exceed $b_m$. Solving from the top gives the product-limit estimator. In the continuous population model, the corresponding product over infinitesimal increments gives the exponential formula in \eqref{eq:crm_inversion}.
+\begin{equation}\label{eq:Ghat_nodes_step3}
+\widehat G_\tau^{\max}(b_m):=
+\prod_{k>m}\left(1-\Delta\widehat R_\tau(b_k)\right),
+\end{equation}
+with probability weights
+\begin{equation}\label{eq:Ghat_jump_weights_step3}
+\Delta\widehat G_\tau^{\max}(b_m):=
+\widehat G_\tau^{\max}(b_m)\Delta\widehat R_\tau(b_m).
+\end{equation}
+
+The smallest observed bid $b_1$ shows that the losing types' highest bids are even lower. The product-limit estimator can therefore leave residual probability below the first observed node.
+\begin{equation}\label{eq:product_limit_residual}
+\begin{aligned}
+\widehat w_{\tau,-\infty}
+&:=1-\sum_{m=1}^M\Delta\widehat G_\tau^{\max}(b_m)\\
+&=\prod_{k=1}^M\left(1-\Delta\widehat R_\tau(b_k)\right).
+\end{aligned}
+\end{equation}
+The product-limit calculation uses empirical reverse-hazard increments. To construct pseudo-values, \eqref{eq:winneronly_inversion} requires the local rate $r_\tau(b)=\gamma_\tau(b)/H(b)$ at the bid being inverted. We estimate $H$ from its empirical CDF and $\gamma_\tau$ using a kernel $K_r$ with bandwidth $h_r$.
+\begin{equation}\label{eq:Hhat_ghat_defs}
+\begin{aligned}
+\widehat H(b)&:=\frac1L\sum_{l=1}^L\mathbf 1\{B_l\le b\},\\
+\widehat\gamma_\tau(b)&:=\frac{1}{Lh_r}\sum_{l=1}^L\mathbf 1\{J_l=\tau\}
+K_r\!\left(\frac{b-B_l}{h_r}\right),
+\end{aligned}
+\end{equation}
+and set
+\begin{equation}\label{eq:rhat_ratio_form}
+\widehat r_\tau(b):=\frac{\widehat\gamma_\tau(b)}{\widehat H(b)}.
+\end{equation}
+We trim the observed bid range so that the kernel window lies within it and the kernel cannot place weight outside of the (bid)support. Hence, for a kernel supported in $[-\rho/2,\rho/2]$ and bandwidth $h$, trim a margin $\rho h/2$ from each end of the observed bid range:
+\begin{equation}\label{eq:Btrim_generic}
+\begin{split}
+\mathcal B_{\mathrm{trim}}(h,\rho;\{B\}):={}&
+\bigl[\widehat b_{\min}(\{B\})+\rho h/2,\\[-1mm]
+&\widehat b_{\max}(\{B\})-\rho h/2\bigr].
+\end{split}
+\end{equation}
+Here $\widehat b_{\min}$ and $\widehat b_{\max}$ are the sample minimum and maximum. If $K_r$ has support in $[-\rho_r/2,\rho_r/2]$, the winner-only trimming interval is
+\[
+\mathcal B_{\mathrm{trim}}^{\mathrm{win}}
+:=\mathcal B_{\mathrm{trim}}(h_r,\rho_r;\{B_l\}_{l=1}^L).
+\]
+
+Fix a compact interval $\mathcal B_1\Subset(\underline b,\bar b)$
+and define the retained bid interval
+\begin{equation}\label{eq:B1L_def}
+\mathcal B_{1,L}:=\mathcal B_1\cap\mathcal B_{\mathrm{trim}}^{\mathrm{win}}.
+\end{equation}
+
+Substituting the reverse-hazard estimates into \eqref{eq:winneronly_inversion}
+gives the estimated bid-to-value map
+\begin{equation}\label{eq:phihat_winneronly}
+\widehat\phi_\tau(b):=b+
+\left(\frac{n_\tau-1}{n_\tau}\widehat r_\tau(b)
++\sum_{\ell\ne\tau}\widehat r_\ell(b)\right)^{-1}.
+\end{equation}
+We define $\widehat\phi_\tau(b)$ for $b\in\mathcal B_{\mathrm{trim}}^{\mathrm{win}}$
+where the expression in parentheses is positive.
+
+For a nonempty retained interval, we use the same extension for observed
+winning bids and product-limit nodes:
+\begin{equation}\label{eq:extended_inversion_pminfty_finite}
+\widehat\phi_\tau^{\,e}(b):=
+\begin{cases}
+-\infty, & b<\inf\mathcal B_{1,L},\\
+\widehat\phi_\tau(b), &
+b\in\mathcal B_{1,L}\text{ and }\widehat\phi_\tau(b)\text{ is defined},\\
++\infty, & \text{otherwise}.
+\end{cases}
+\end{equation}
+Nodes assigned infinite pseudo-values retain their product-limit weights
+in the CDF. The density estimator uses only finite pseudo-values.
+
+The observed winning pseudo-values are
+\begin{equation}\label{eq:Vhat_mapping_winneronly}
+\widehat V_l:=\widehat\phi_{J_l}^{\,e}(B_l).
+\end{equation}
+
+\paragraph{Step 2. Estimate the value distributions.}
+
+Following the identification argument,
+$F_\tau^{\max}(\phi_\tau(b))=G_\tau^{\max}(b)$.
+Applying the estimated bid-to-value map to the product-limit
+distribution gives, for finite $v$,
+\begin{equation}\label{eq:Fhat_max_def}
+\widehat F_\tau^{\max}(v):=\widehat w_{\tau,-\infty}+\sum_{m=1}^M\Delta\widehat G_\tau^{\max}(b_m)
+\mathbf 1\{\widehat\phi_\tau^{\,e}(b_m)\le v\}.
+\end{equation}
+
+Smoothing the finite pseudo-values with their weights gives
+\begin{equation}\label{eq:fhat_max_def}
+\widehat f_\tau^{\max}(v):=\frac1{h_f}
+\sum_{\substack{m:\widehat\phi_\tau^{\,e}(b_m)\in\mathbb R}}
+\Delta\widehat G_\tau^{\max}(b_m)
+K_f\!\left(
+\frac{v-\widehat\phi_\tau^{\,e}(b_m)}{h_f}
+\right),
+\end{equation}
+where $K_f$ is a compactly supported kernel and $h_f$ its bandwidth.
+
+Since $F_\tau^{\max}=F_\tau^{n_\tau}$, the individual CDF and density are estimated by
+\[
+\widehat F_\tau(v)
+=\bigl(\widehat F_\tau^{\max}(v)\bigr)^{1/n_\tau}
+\]
+and
+\begin{equation}\label{eq:winner_only_correction}
+\widehat f_\tau(v)
+=\frac1{n_\tau}\widehat f_\tau^{\max}(v)
+\bigl(\widehat F_\tau^{\max}(v)\bigr)^{1/n_\tau-1},
+\end{equation}
+on the interior region where $\widehat F_\tau^{\max}(v)>0$.
+
+% =========================================================
+
+\section{Asymptotic Properties}\label{sec:asymptotics}
+We now consider the asymptotic properties of the estimator as the number of auctions $L$ grows.
+First, we establish uniform convergence rates for fixed interior regions for both the value CDF and PDF, and then prove global consistency of the CDF for a variation of the estimator. 
+
+For the fixed interval $\mathcal B_1$ used in estimation, choose a
+nonrandom compact interval $\mathcal B_0$ such that
+\[
+\mathcal B_0=[\underline b_0,\overline b_0]
+\Subset
+\mathcal B_1=[\underline b_1,\overline b_1]
+\Subset(\underline b,\bar b),
+\qquad
+\mathcal V_{\ell,j}:=\phi_\ell(\mathcal B_j),
+\quad j\in\{0,1\}.
+\]
+Write $\mathcal V_{\ell,0}=[v_{\ell,0}^-,v_{\ell,0}^+]$.
+We control inversion error on $\mathcal B_1$ and evaluate the CDF and 
+density estimates on the smaller interval $\mathcal V_{\tau,0}$.
+
+\begin{assumption}[Smoothness and positivity of value densities]\label{ass:A1}
+For every type \(\ell\in\mathcal T\), the density \(f_\ell\) is \(C^R([\underline v,\bar v])\), where \(R\ge1\) is an integer. Derivatives at the endpoints are one-sided extensions from the interior. The density is bounded and bounded away from zero: there exist constants \(0<c_f\le C_f<\infty\) such that
+\[
+c_f\le f_\ell(v)\le C_f
+\qquad
+\text{for all }v\in[\underline v,\bar v]
+\text{ and }\ell\in\mathcal T.
+\]
+\end{assumption}
+
+% \begin{assumption}[Smooth primitives on interior value sets]\label{ass:A1}
+% For each $\ell\in\mathcal T$, the interval defined above satisfies
+% $\mathcal V_{\ell,1}\Subset(\underline v,\bar v)$, and there exists an
+% open neighborhood
+% $\mathcal U_{\ell,1}\supset\mathcal V_{\ell,1}$ such that $F_\ell$ is
+% $C^{R+1}$ on $\mathcal U_{\ell,1}$ with density $f_\ell=F_\ell'$.
+% Moreover, there exist constants $0<c_f\le C_f<\infty$ and $0<c_F<1/2$ such that for all $v\in\mathcal V_{\ell,1}$,
+% \[
+% c_f\le f_\ell(v)\le C_f,
+% \qquad
+% c_F\le F_\ell(v)\le 1-c_F.
+% \]
+% Define the reverse hazard of values $\lambda_\ell(v):=f_\ell(v)/F_\ell(v)$.
+% \end{assumption}
+
+\begin{assumption}[Kernel regularity]\label{ass:A2}
+The first-step kernel $K_r$ and the second-step kernel $K_f$ are bounded, compactly supported, integrate to $1$, and are Lipschitz.
+The kernel $K_r$ is of order $R+1$ (i.e.\ $\int z^jK_r(z)\,dz=0$ for $j=1,\dots,R$).
+The kernel $K_f$ is of order $R$ (i.e.\ $\int z^jK_f(z)\,dz=0$ for $j=1,\dots,R-1$).
+\end{assumption}
+
+\begin{assumption}[Bandwidths]\label{ass:A3}
+The bandwidths satisfy $h_r\to 0$, $h_f\to 0$, and $\frac{\log L}{L h_r}\to 0$ as $L\to\infty$.
+\end{assumption}
+
+From Assumption~\ref{ass:A1} in combination with \citet{lebrun1999first, lebrun2006uniqueness} it follows that the stipulated equilibrium in differentiable strategies exists, is unique, and is characterized by a system of ODEs.\footnote{For details see the Appendix \ref{app:uniqueness}.}
+
+Define the reverse hazard of values $\lambda_\ell(v):=f_\ell(v)/F_\ell(v)$.
+
+\begin{corollary}[Equilibrium existence and interior regularity]\label{cor:lebrun}
+Under Assumption~\ref{ass:A1}:
+\begin{enumerate}[label=(\roman*)]
+\item A monotone equilibrium in differentiable strategies exists and is the unique Bayesian equilibrium.
+\item The inverse bids satisfy the equilibrium first-order condition: for all $b\in \mathcal B_1$ and all $\ell\in\mathcal T$,
+\[
+\frac{1}{\phi_\ell(b)-b}=(n_\ell-1)\lambda_\ell(\phi_\ell(b))\phi_\ell'(b)
++\sum_{k\neq \ell} n_k \lambda_k(\phi_k(b))\phi_k'(b).
+\]
+\item For any compact interior interval $\mathcal B_1\Subset(\underline b,\bar b)$, there exists $c_\Delta>0$ such that
+\[
+\inf_{b\in \mathcal B_1}\big(\phi_\ell(b)-b\big)\ge c_\Delta
+\qquad\text{for all }\ell\in\mathcal T.
+\]
+\item There exist constants $0<c_{\beta'}\le C_{\beta'}<\infty$ such that for all $\ell\in\mathcal T$ and all $v\in\mathcal V_{\ell,1}$,
+\[
+c_{\beta'}\le \beta_\ell'(v)\le C_{\beta'}.
+\]
+\end{enumerate}
+\end{corollary}
+Equilibrium restrictions make bid densities smoother than the underlying value densities, the asymmetric analog of \citet[Proposition~1]{Guerre2000a}: value densities with $R$ continuous derivatives generate bid densities with $R+1$ continuous derivatives on interior intervals.
+
+\begin{proposition}[Bid density regularity on interior sets]\label{prop:g_C_Rplus1_gpv}
+Under Assumption~\ref{ass:A1} and Corollary~\ref{cor:lebrun}, let $G_\ell$ and $g_\ell$ denote the type-$\ell$ bid CDF and density for an individual bidder.
+Then, on $\mathcal B_1$:
+\begin{enumerate}[label=(\roman*)]
+\item $g_\ell$ admits up to $R+1$ continuous bounded derivatives.
+\item $g_\ell$ is bounded away from zero.
+\item $G_\ell$ admits up to $R+2$ continuous bounded derivatives.
+\end{enumerate}
+\end{proposition}
+\noindent\textit{Proof.} See Appendix~\ref{app:proofs}.
+
+The winner-only subdensities $\gamma_\tau$ inherit the additional smoothness; see
+Corollary~\ref{cor:inherit_H_Gamma_gamma_r_gpv} in the appendix.
+With a first-stage kernel of order $R+1$, this yields a bias of order $O(h_r^{R+1})$ for $\widehat\gamma_\tau$. Controlling this bias matters because second-step density estimation amplifies errors in the estimated pseudo-values. The following theorem quantifies these estimation errors.
+
+\begin{theorem}[Uniform convergence on interior sets]
+\label{thm:rate}
+Under Assumptions~\ref{ass:A1}--\ref{ass:A3}, for each
+$\tau\in\mathcal T$, the estimators defined in
+Section~\ref{sec:estimation} satisfy
+\begin{equation}\label{eq:rate_f_hrhf}
+\begin{aligned}
+\sup_{v\in\mathcal V_{\tau,0}}
+\bigl|\widehat f_\tau(v)-f_\tau(v)\bigr|
+=O_p\!\Bigg(
+&h_f^R
++\frac{h_r^{R+1}}{h_f}
++\frac{1}{h_f}\sqrt{\frac{\log L}{Lh_r}}
++\frac{1}{h_f}\sqrt{\frac{\log L}{L}}
+\\
+&+\frac{1}{h_f^2}
+\left(
+h_r^{R+1}+\sqrt{\frac{\log L}{Lh_r}}
+\right)^2
+\\
+&+\frac{1}{h_f^2}\sqrt{\frac{\log L}{L}}
+\left(
+h_r^{R+1}+\sqrt{\frac{\log L}{Lh_r}}
+\right)
+\Bigg),
+\end{aligned}
+\end{equation}
+and
+\begin{equation}\label{eq:rate_Fmax_hr}
+\sup_{v\in\mathcal V_{\tau,0}}
+\bigl|\widehat F_\tau(v)-F_\tau(v)\bigr|
+=
+O_p\!\left(
+h_r^{R+1}
++\sqrt{\frac{\log L}{Lh_r}}
++\sqrt{\frac{\log L}{L}}
+\right).
+\end{equation}
+The maximum-value density and CDF estimators,
+$\widehat f_\tau^{\max}$ and $\widehat F_\tau^{\max}$,
+satisfy the same respective uniform bounds on
+$\mathcal V_{\tau,0}$.
+
+In particular, if
+\begin{equation}\label{eq:opt_bandwidths_thm}
+h_r\asymp h_f\asymp
+\left(\frac{\log L}{L}\right)^{\frac{1}{2R+3}},
+\end{equation}
+then
+\begin{align*}
+\sup_{v\in\mathcal V_{\tau,0}}
+\bigl|\widehat f_\tau(v)-f_\tau(v)\bigr|
+&=
+O_p\!\left(
+\left(\frac{\log L}{L}\right)^{\frac{R}{2R+3}}
+\right),
+\\
+\sup_{v\in\mathcal V_{\tau,0}}
+\bigl|\widehat F_\tau(v)-F_\tau(v)\bigr|
+&=
+O_p\!\left(
+\left(\frac{\log L}{L}\right)^{\frac{R+1}{2R+3}}
+\right).
+\end{align*}
+\end{theorem}
+\noindent\textit{Proof.} See Appendix~\ref{app:proofs}.
+
+Theorem~\ref{thm:rate} shows that the winner-only estimator attains the GPV-style uniform rate for value densities on fixed compact interior sets. Under the bandwidth choice \eqref{eq:opt_bandwidths_thm}, the additional errors from reconstructing within-type maxima and recovering individual distributions do not determine the leading density rate.
+
+Compared with the full-bid estimator, winner-only estimation introduces errors from reconstructing the within-type maximum-bid distributions and their interaction with inversion errors. These contributions appear in
+\eqref{eq:rate_f_hrhf} as follows:
+
+\begingroup
+\footnotesize
+\begin{align*}
+&\sup_{v\in\mathcal V_{\tau,0}}\big|\widehat f_\tau(v)-f_\tau(v)\big|\\
+&\qquad
+= O_p\!\Bigg(
+\underbrace{h_f^{R}}_{\text{smoothing bias}}
++
+\underbrace{\frac{h_r^{R+1}}{h_f}
++\frac{1}{h_f}\sqrt{\frac{\log L}{L h_r}}}_{\text{propagated inversion error}}
+\qquad
++
+\underbrace{\frac{1}{h_f^2}\Big(h_r^{R+1}+\sqrt{\tfrac{\log L}{L h_r}}\Big)^2}_{\text{quadratic inversion term}}
+\notag\\
+&\qquad+
+\underbrace{\frac{1}{h_f}\sqrt{\frac{\log L}{L}}}_{\text{product-limit error}}
++
+\underbrace{\frac{1}{h_f^2}\sqrt{\frac{\log L}{L}}\Big(h_r^{R+1}+\sqrt{\tfrac{\log L}{L h_r}}\Big)}_{\text{inversion--product-limit interaction}}
+\Bigg).
+\end{align*}
+\endgroup
+The kernel estimate $\widehat\gamma_\tau$ has bias of order $h_r^{R+1}$ and sampling error of order $\sqrt{\log L/(Lh_r)}$. Both pass through the reverse hazards and bid inversion without changing their orders on $\mathcal B_1$. Product-limit estimation of $G_\tau^{\max}$ adds uniform CDF error of order $\sqrt{\log L/L}$.
+
+Second-step smoothing introduces bias of order $h_f^R$. By the kernel's Lipschitz continuity, a pseudo-value error is amplified by a factor of order $1/h_f^2$, reflecting the two occurrences of the bandwidth in the kernel density estimator. Under the true inversion, only values within a distance of order $h_f$ from $v$ receive nonzero kernel weight. The density is bounded, so this region has probability mass of order $h_f$, resulting in the two linear inversion terms. Inversion error enlarges this region by an amount of the same order as the inversion error itself, giving rise to
+the quadratic inversion term $h_f^{-2}(h_r^{R+1}+\sqrt{\log L/(Lh_r)})^2$.
+
+With the inversion held fixed, smoothing the product-limit CDF error gives $h_f^{-1}\sqrt{\log L/L}$, since the scaled kernel has total variation of order $1/h_f$. Product-limit error also affects the estimated mass of the kernel window, giving rise to the interaction term. Since $\sqrt{\log L/L}=o(\sqrt{\log L/(Lh_r)})$, the product-limit error and the interaction term are of smaller order than the linear and quadratic inversion terms, respectively.
+
+Under \eqref{eq:opt_bandwidths_thm}, the quadratic inversion term, product-limit error, and interaction are smaller than the leading GPV-type terms. The individual-density correction additionally uses the factor $\frac{1}{n_\tau}(\widehat F_\tau^{\max})^{1/n_\tau-1}$ in \eqref{eq:winner_only_correction}. Since $F_\tau^{\max}$ is bounded away from zero on $\mathcal V_{\tau,0}$, small CDF errors produce proportionally small changes in this factor. The CDF error is of smaller order than the density rate under these bandwidths, so the correction preserves that rate.
+
+The bound constants depend on interior lower bounds for $H$ and $F_\tau^{\max}$ and can deteriorate toward the lower endpoint. Equal rate exponents therefore need not imply equal finite-sample precision.
+
+The rate argument relies on controlling the inversion error uniformly on $\mathcal B_1$ while evaluating the density on $\mathcal V_{\tau,0}=\phi_\tau(\mathcal B_0)$. The nesting $\mathcal B_0\Subset\mathcal B_1$ leaves a buffer for second-step smoothing and inversion error. Restricting finite inversions to $\mathcal B_{1,L}\subseteq \mathcal B_1$ prevents uncontrolled inversion errors outside $\mathcal B_1$ from placing pseudo-values in the target region. Extending the density rate to an inversion region approaching the support boundaries would require additional analysis.
+
+While Theorem~\ref{thm:rate} establishes convergence rates on fixed interior regions, global CDF consistency requires the retained bid region to approach the full bid support. Although controlling inversion errors near the support boundaries is harder, we can establish consistency without imposing the fixed restriction $\mathcal B_1$.
+
+\begin{proposition}[Global CDF consistency]
+\label{prop:global_cdf}
+Under the maintained model and Assumptions~\ref{ass:A1}--\ref{ass:A3}, let $\widehat F_{\tau,L}^{\max,\mathrm{cf}}$ be the estimator in
+\eqref{eq:Fhat_max_def}, with the retention region in
+\eqref{eq:B1L_def} replaced by
+\[
+ \mathcal B_{1,L}^{\mathrm{cf}}
+ :=\mathcal B_{\mathrm{trim}}^{\mathrm{win}},
+ \qquad
+ \widehat F_{\tau,L}^{\mathrm{cf}}(v)
+ :=\bigl(\widehat F_{\tau,L}^{\max,\mathrm{cf}}(v)\bigr)^{1/n_\tau}.
+\]
+Then
+\[
+ \max_{\tau\in\mathcal T}\sup_{v\in\mathbb R}
+ \bigl|\widehat F_{\tau,L}^{\mathrm{cf}}(v)-F_\tau(v)\bigr|
+ \xrightarrow{p}0.
+\]
+\end{proposition}
+\noindent\textit{Proof.} See Appendix~\ref{app:proofs}.
+
+Although the inversion may be inaccurate near the bid-support boundaries, the associated probability mass can be made arbitrarily small. This suffices for global CDF consistency, since the effect of misplaced pseudo-values on the CDF is bounded by their probability weight. The same argument does not extend to density estimation, where kernel smoothing amplifies errors by the inverse bandwidth and introduces additional boundary bias. Section \ref{sec:counterfactuals_sim} applies the CDF consistency result to properly completed distributions and SPA revenues.
+
+%========================================================
+\section{Simulations}\label{sec:simulations}
+Beyond the asymptotics, the finite-sample performance of the proposed estimators will be studied. The primary concern is the impact of only observing winning bids and the role of asymmetric bidders. The difficulty of estimating tails carries over to counterfactual revenue estimates, which are also studied in the simulations.  10,000 Monte Carlo replications are used throughout. 
+
+\paragraph{Data-generating process.}
+The baseline setting has \((n_1,n_2)=(3,2)\) bidders. Type-specific values are lognormal with parameters \((\mu_1,\sigma_1)=(0,1)\) and \((\mu_2,\sigma_2)=(1,1)\), both truncated to \([\underline v,\bar v]=[0.05,2.5]\). The asymmetric equilibrium bid functions are computed numerically following \citet{fibich2011numerical}.
+
+\paragraph{Kernel choice}
+We use triweight kernels in both smoothing stages, corresponding to the $R=1$ case in Theorem \ref{thm:rate}. Following GPV’s Monte Carlo implementation, bandwidths are selected according to
+\[
+\widehat h
+=c\,1.06\,\widehat\sigma\,n_{\mathrm{obs}}^{-1/5},
+\]
+with \(c=1\) in the baseline. For winner-only estimation, \(n_{\mathrm{obs}}=L\) in the first stage, and \(\widehat\sigma\) is the sample standard deviation of all winning bids before trimming. In the second stage of the two-type estimator, \(n_{\mathrm{obs}}\) is the number of retained finite type-specific pseudo-values with positive product-limit weight, and \(\widehat\sigma\) is their unweighted sample standard deviation. We assess sensitivity using \(c\in\{0.5,1,2,3,5\}\), applying the same multiplier in both stages.\footnote{Just like GPV, we omit the logarithmic adjustment in the theoretical bandwidth choice in \eqref{eq:opt_bandwidths_thm}. Bandwidths are chosen using Silverman’s rule-of-thumb. The bandwidth that minimizes the asymptotic mean integrated squared error (AMISE) is
+\[
+h_{\mathrm{AMISE}}
+=
+\left\{
+\frac{\int K(u)^2\,du}
+{\left(\int u^2 K(u)\,du\right)^2 \int (f''(x))^2\,dx}
+\right\}^{1/5} n^{-1/5},
+\]
+where $K$ is the kernel and $f$ is the (unknown) density of the data. The unknown curvature term $\int (f''(x))^2dx$ is evaluated under the working model $f=\mathcal N(0,\sigma^2)$. With a Gaussian kernel, this yields
+$h=(4/3)^{1/5}\hat\sigma\,n^{-1/5}\approx 1.06\,\hat\sigma\,n^{-1/5}$, which we use in the baseline.
+Keeping the same Gaussian working model for $f$ (even though bids are not Gaussian), but replacing the kernel-dependent terms by those of the triweight kernel
+$K(u)=\frac{35}{32}(1-u^2)^3\mathbf 1\{|u|\le 1\}$ gives $\int K(u)^2\,du=350/429$ and $\int u^2K(u)\,du=1/9$, and hence
+\[
+h_{\mathrm{tw}}
+=
+\left[\frac{8\sqrt{\pi}}{3}\cdot \frac{350/429}{(1/9)^2}\right]^{1/5}\hat\sigma\,n^{-1/5}
+\approx 3.15\,\hat\sigma\,n^{-1/5}.
+\]
+Therefore, multiplying Silverman’s bandwidth by $c=3$ yields approximately the triweight-kernel analog of Silverman’s rule-of-thumb. This adjustment is not applied in the reported figures: all multipliers are relative to the $c=1$ baseline. The calculation concerns ordinary kernel density estimation and does not establish an optimal bandwidth for the complete two-step estimator.} Smaller bandwidths cut less of the boundary but smooth less and can therefore induce more variance for the regions that are well-estimated.
+
+\subsection{Density estimation.}
+
+For asymmetric IPV density estimation, we implement the estimator from Theorem~\ref{thm:rate} and fix $\mathcal B_1^{\mathrm{dens}}=\bigcap_{\tau\in\mathcal T}\beta_\tau([0.056,2.49])$. This interval is held constant across replications, sample sizes, and bandwidth choices. Density estimates and estimation errors are evaluated on a common valuation grid covering the full support.
+
+\paragraph{Winner-only sampling and density recovery.}
+We first compare winner-only density estimates for type 1, $\hat f_1$,  with estimates under a GPV setting where all bids are observed, and all five bidders draw their valuation from $F_1$.
+
+\begin{figure}[!htbp]
+
+\centering
+
+% Row 1
+\begin{subfigure}[t]{0.48\textwidth}\centering
+  \includegraphics[width=\linewidth]{figures/simulations/density_hetero_winner_type_1_L500_bw1.png}
+  \caption{Winner-only (heterogeneous), type 1. $L=500$ auctions.}
+  \label{fig:mc_1a}
+\end{subfigure}\hfill
+\begin{subfigure}[t]{0.48\textwidth}\centering
+  \includegraphics[width=\linewidth]{figures/simulations/density_hetero_winner_type_1_L5000_bw1.png}
+  \caption{Winner-only (heterogeneous), type 1. $L=5000$ auctions.}
+  \label{fig:mc_1b}
+\end{subfigure}
+
+\vspace{0.8ex}
+
+% Row 2
+\begin{subfigure}[t]{0.48\textwidth}\centering
+  \includegraphics[width=\linewidth]{figures/simulations/density_homo_all_L100_bw1.png}
+  \caption{All bids observed (benchmark). $L=100$ auctions.}
+  \label{fig:mc_1c}
+\end{subfigure}\hfill
+\begin{subfigure}[t]{0.48\textwidth}\centering
+  \includegraphics[width=\linewidth]{figures/simulations/density_homo_all_L1000_bw1.png}
+  \caption{All bids observed (benchmark). $L=1000$ auctions.}
+  \label{fig:mc_1d}
+\end{subfigure}
+\caption{Density estimates: asymmetric winner-only estimates and symmetric full-bid benchmark.}
+\label{fig:mc_density_2x2}
+\par\smallskip
+\footnotesize\raggedright
+\textit{Note:} Panels report pointwise means, medians, and 5th and 95th
+percentiles. The percentile envelopes are not confidence
+intervals. $c=1$. Dashed vertical lines mark the median lower and
+upper finite value boundaries across replications,
+after both bandwidth adjustments.
+\par
+\end{figure}
+
+Figure~\ref{fig:mc_density_2x2} compares $L=500$ and
+$L=5{,}000$ asymmetric winner-only auctions with $L=100$ and
+$L=1{,}000$ GPV-style auctions, meaning symmetric bidders where all bids are fully observed. Hence, the number of bids available to the econometrician is the same within each column. For simplicity, we focus on type 1 and thus $f_1$. 
+
+One can observe that the dispersion in the estimates decreases in sample size for a well-supported interior for both the proposed estimator and the GPV estimator. However, estimation with winner-only data is difficult and remains so for low and intermediate values, whereas the full-bid benchmark recovers these regions more accurately.
+
+This difficulty arises because under winner-only sampling, low bids rarely win, leaving few observations to inform the lower tail of the value distribution. Bandwidth trimming further restricts the region over which values can be recovered, affecting both tails. As indicated by the dashed vertical lines,  a substantial part of the value support lies outside the region typically estimated from winner-only data
+in moderate samples.
+
+These simulations illustrate the practical limitations of Theorem~\ref{thm:rate}. It may establish the same convergence rate as for GPV, yet the interior regions it can reliably estimate differ. Furthermore, for low values, the estimation may be highly uncertain, meaning the error constant is large when the interior region is large (and also captures low valuations). These findings align with previous theoretical considerations, even though the comparison is not on an equal footing, as the full-bid benchmark differs not only in available data but also in the competitive environment. The role of asymmetric competition is studied later. 
+
+\begin{figure}[!htbp]
+    \centering
+     
+    \includegraphics[width=\linewidth]{figures/simulations/pointwise_mse_by_L_hetero_winner_type_1_bw1.png}
+\caption{Pointwise density MSE across sample sizes.}
+\label{fig:pt_mse_type1_win}
+\par\smallskip
+\footnotesize\raggedright
+\textit{Note:} Pointwise MSE for $f_1$ in the asymmetric winner-only setting using the baseline $c=1$ bandwidth specification.
+\par
+\end{figure}
+
+Figure~\ref{fig:pt_mse_type1_win} illustrates that the largest errors occur in the lower and upper tails. The lower tail MSE is very large because low bids and low values are rarely observed in a sample and are not observed often enough to become part of the estimated values after trimming. At the top, a small region is also difficult to estimate, as shown by a large MSE, due to trimming at the top.
+
+Within the interior region that is covered in most Monte Carlo replications, the pointwise MSE generally declines with the number of auctions, with the largest improvements occurring near the lower end of the estimable region where winner-only sampling is least informative and additional observations are particularly valuable. As the sample size increases, trimming becomes less restrictive, reducing boundary effects.
+
+The choice of the bandwidth matters because it involves a trade-off.
+On the one hand, larger bandwidths can increase smoothing bias and, to prevent boundary bias, exclude wider margins at the ends of the bid range. This can reduce the reliably estimated region.
+On the other hand, in regions where winning bids (and hence pseudo-values) are sparse, a larger bandwidth pools more observations in both smoothing stages and thereby reduces variance.
+
+Figure~\ref{fig:mse_bw_tradeoff_type1_L2500} shows this trade-off for $L=2{,}500$ asymmetric winner-only auctions. Larger bandwidths, such as $c=3$ and $c=5$, trim wider margins and can perform worse near the retained boundaries. In the interior, however, they can reduce the estimator's variance relative to smaller choices such as $c=0.5$, lowering MSE.
+
+\begin{figure}[!htbp]
+    \centering
+    \includegraphics[width=\linewidth]{figures/simulations/pointwise_mse_by_bandwidth_hetero_winner_type_1_L2500.png}
+\caption{Pointwise density MSE across bandwidth choices.}
+\label{fig:mse_bw_tradeoff_type1_L2500}
+\par\smallskip
+\footnotesize\raggedright
+\textit{Note:} Pointwise MSE for $f_1$ in the asymmetric winner-only
+    design with $L=2{,}500$ auctions. The legend reports
+    the bandwidth multiplier $c\in\{0.5,1,2,3,5\}$, applied to both
+    estimation steps.
+\par
+\end{figure}
+
+\paragraph{Symmetry restrictions and estimation performance.}
+The comparison in Figure~\ref{fig:mc_density_2x2} leaves open the extent to which differences in estimation accuracy are attributable to the competitive environment. To study this in more detail, we consider a variant of GPV in which only the winning bid is observed, and we examine gains from exploiting symmetry and the effect of asymmetric competition on estimation precision.
+
+For each target density $f_\tau$, $\tau\in\{1,2\}$, we compare estimation accuracy across three settings: homogeneous bidders with pooled estimation, homogeneous bidders with a placebo split, and asymmetric bidders.
+In the homogeneous setting, all five bidders draw from $F_\tau$ and use the corresponding symmetric first-price equilibrium strategy. In each replication, the pooled and placebo-split estimators use the same winning bids and empirical ranks. A bid's rank counts all winning bids at or below it, including the bid itself. The pooled estimator ignores bidder labels (see Appendix~\ref{app:gpv-winner-benchmark}). For the placebo split, we assign the five bidders artificial types with $(n_1,n_2)=(3,2)$, apply the unrestricted two-type estimator using the winner's artificial type, and report the estimate for group $\tau$. The asymmetric design corresponds to the baseline
+data-generating process.
+
+All designs use $L=5{,}000$ auctions. Table~\ref{tab:asymmetry_mse} reports the density-weighted
+integrated MSE,
+\[
+\widehat{\operatorname{WMSE}}_\tau
+:=\int_{\underline v}^{\bar v}
+\widehat{\operatorname{MSE}}_{f_\tau}(v)\,f_\tau(v)\,dv,
+\qquad \tau\in\{1,2\}.
+\]
+The integral covers the full support $[\underline v, \overline v]$ and thus also includes trimmed regions.
+
+\begin{table}[!htbp]
+\centering
+\caption{Winner-only density estimation under symmetry and asymmetry.}
+\label{tab:asymmetry_mse}
+\begin{tabular}{@{}llrr@{}}
+\toprule
+Value distributions & Estimator & Weighted MSE $f_1$ & Weighted MSE $f_2$ \\
+\midrule
+Homogeneous & Pooled & $0.1239$ & $0.0660$ \\
+Homogeneous (Placebo-split) & Two-type & $0.1240$ & $0.0713$ \\
+Asymmetric & Two-type & $0.1947$ & $0.0397$ \\
+\bottomrule
+\end{tabular}
+\par\smallskip
+\footnotesize\raggedright
+\textit{Note:} $L=5{,}000$ auctions and $c=1$. The two-type estimator uses design-specific fixed bid intervals $\mathcal B_1^{\mathrm{dens}}$, which are nonbinding in all reported replications. The pooled estimator uses bandwidth trimming alone. Percentage changes use unrounded estimates.
+\par
+\end{table}
+
+In the homogeneous simulations, pooling reduces weighted MSE relative to the placebo split by $0.1$ percent for $f_1$ and $7.5$ percent for $f_2$. The gain from imposing symmetry is thus concentrated in the second density. For $f_1$, about $90$ percent of the weighted error in both cases comes from values below $0.5$, where estimation is difficult because the associated bids rarely win. Pooling leaves this source of error largely unchanged.
+
+Relative to the placebo split, asymmetric competition raises the weighted error for $f_1$ by $57.1$ percent but lowers it for $f_2$ by $44.3$ percent. 
+
+These results are consistent with two mechanisms.
+First, bidders of the stronger type (type 2) win more often: the type-2 winning share rises from $40.0\%$ to $57.4\%$. More winning bids of this type are available for estimation.
+This may explain the improvement in estimation accuracy relative to the split placebo, but not why it exceeds that of the pooled homogeneous winner-only estimator.
+Conversely, the estimation accuracy for type 1 decreases.
+
+Second, a type-2 bidder competes against only one other type-2 bidder and three weaker (type-1) bidders, rather than four type-2 bidders in the homogeneous setting.
+Selection into winning may therefore be less pronounced for type-2 bidders, making their winning bids more informative about lower parts of their value distribution.
+
+Table~\ref{tab:asymmetry_mse} uses the weighted mean squared error; at this level of aggregation, the mechanisms do not separate clearly. Figure~\ref{fig:placebo_asymmetry_type1} in Appendix~\ref{app:asymmetry} shows the $f_1$ comparison: median estimates are similar over much of the interior, with more visible differences near the lower boundary consistent with the two mechanisms. 
+
+
+\subsection{Counterfactuals}
+\label{sec:counterfactuals_sim}
+We use the estimated type-specific value distributions under the baseline to study counterfactual auction revenues. The preceding simulations illustrate the difficulties of recovering the tails of the primitive distributions in finite samples. For tail-sensitive counterfactuals, the treatment of the trimmed region is consequential.
+
+The simulations focus on the expected revenue in a second-price auction (SPA), which equals the expected second-highest valuation. Beyond the baseline setting with three bidders of
+type 1 and two bidders of type 2, we also consider two scenarios involving the entry of a single additional bidder of either type 1 or type 2, corresponding to bidder counts $(4,2)$ and $(3,3)$, respectively.
+
+Unlike in the density experiments, counterfactual recovery uses the full bandwidth-trimmed winning-bid range, meaning that $\mathcal B_{1,L}^{\mathrm{cf}}=\mathcal B_{\mathrm{trim}}^{\mathrm{win}}$, as in Proposition~\ref{prop:global_cdf}. The primitive distributions are recovered once per replication using the original bidder counts $(3,2)$ and held fixed across counterfactuals.
+
+All five estimators considered below use the same recovered primitive CDFs in each replication. We compute SPA revenues directly from the
+completed CDFs, without second-step value-density smoothing or an additional FPA equilibrium computation.
+
+Population benchmarks use the true primitive CDFs for SPA revenue and the resulting bidding equilibrium for baseline FPA revenue.
+
+\paragraph{Tail completion.}
+Let $F_{(2),n}$ denote the CDF of the second-highest valuation when $n=(n_\tau)_{\tau\in\mathcal T}$ bidders participate. Define
+\[
+\widehat R_{n,L}^{\mathrm{SPA}}
+=
+\underline v+
+\int_{\underline v}^{\bar v}
+\left[1-\widehat F_{(2),n,L}(v)\right]\,dv,
+\]
+where $\widehat F_{(2),n,L}$ is constructed from the estimated primitive CDFs $\widehat F_{\tau,L}^{\mathrm{cf}}$. We call this the support-endpoint estimator. It assigns all estimated probability below $\underline v$ to $\underline v$ and all probability above $\bar v$ to $\bar v$, including any finite recovered values outside the maintained support.
+
+Alternatively, we examine the range of revenues across admissible
+tail completions.
+
+In the simulations, we choose the endpoints of the retained intervals
+based on the recovered primitive CDFs.
+
+Let $\ell_{\tau,L}$ and $u_{\tau,L}$ denote the smallest and largest finite
+jump points of $\widehat F_{\tau,L}^{\mathrm{cf}}$ within
+$(\underline v,\bar v)$, respectively. Define the class of completions
+\[
+\mathcal C_L
+=
+\left\{
+G=(G_\tau)_{\tau\in\mathcal T}:
+\begin{array}{l}
+G_\tau \text{ is a CDF supported on }
+[\underline v,\bar v],\\
+G_\tau(v)=\widehat F_{\tau,L}^{\mathrm{cf}}(v)
+\quad\forall v\in[\ell_{\tau,L},u_{\tau,L}],\\
+G_\tau(\ell_{\tau,L}-)
+=\widehat F_{\tau,L}^{\mathrm{cf}}(\ell_{\tau,L}-)
+\quad\forall\tau\in\mathcal T
+\end{array}
+\right\}.
+\]
+Thus, all probability masses on the retained interval, including the atoms at $\ell_{\tau,L}$ and $u_{\tau,L}$, remain unchanged. The movable lower- and upper-tail masses are $\widehat F_{\tau,L}^{\mathrm{cf}}(\ell_{\tau,L}-)$ and $1-\widehat F_{\tau,L}^{\mathrm{cf}}(u_{\tau,L})$, respectively. They include any finite recovered mass outside the retained interval and can be redistributed within the maintained support.
+The pessimistic and optimistic SPA revenues are
+\[
+\widehat R_{n,L}^{\mathrm{SPA},-}
+=
+\inf_{G\in\mathcal C_L}R_n(G),
+\qquad
+\widehat R_{n,L}^{\mathrm{SPA},+}
+=
+\sup_{G\in\mathcal C_L}R_n(G),
+\]
+where $R_n$ denotes expected SPA revenue.
+Since SPA revenue is increasing under first-order stochastic dominance, the bounds follow from limiting extremal completions.\footnote{
+The infimum is approached by assigning the lower-tail mass
+to $\underline v$ and the upper-tail mass immediately above
+$u_{\tau,L}$. The supremum is approached by assigning the
+lower-tail mass immediately below $\ell_{\tau,L}$ and the
+upper-tail mass to $\bar v$.}
+These bounds measure the sensitivity to unrecovered tails and the most extreme possible realization of the parameter of interest due to the unrecovered tails.  The support-endpoint revenue lies between these bounds.
+
+Two further approaches do not require knowledge of the support endpoints. The recovered-endpoint estimator assigns the probability masses at $-\infty$ and $+\infty$ to the smallest and largest finite recovered values with positive mass, respectively.
+Unlike $\ell_{\tau,L}$ and $u_{\tau,L}$, these points are not restricted to the support. The estimator retains every finite recovered value, including values potentially outside $[\underline v,\bar v]$.
+
+An alternative is the normalized-CDF estimator, which removes the unresolved tail masses and rescales the finite probability masses to sum to one. Write $p_{\tau,L}^-$ and $p_{\tau,L}^+$ for the masses of $\widehat F_{\tau,L}^{\mathrm{cf}}$ at $-\infty$ and $+\infty$, respectively. For finite $v$, it uses
+\[
+\widehat F_{\tau,L}^{\mathrm{norm}}(v)
+=
+\frac{\widehat F_{\tau,L}^{\mathrm{cf}}(v)-p_{\tau,L}^-}
+{1-p_{\tau,L}^--p_{\tau,L}^+},
+\]
+provided the denominator is positive. Normalization is performed after the maximum-to-primitive transformation
+$\widehat F_{\tau,L}^{\mathrm{cf}}
+=(\widehat F_{\tau,L}^{\max,\mathrm{cf}})^{1/n_\tau}$. Reallocating mass toward the estimated region does not satisfy any stochastic ordering. The corresponding expected SPA revenue is thus not guaranteed to lie between the most extreme possible tail completions given by the pessimistic and optimistic SPA revenues. 
+
+Neither support-free revenue estimator is guaranteed to lie between the support-constrained completion bounds. \footnote{Given a recovered CDF, support-endpoint completion remains defined even if no positive finite mass is recovered. Normalization and recovered-endpoint completion require positive finite mass.  The extremal completions require at least one positive finite jump inside the maintained support for each type. Unavailable estimates are recorded without substituting another completion.}
+
+When the support is known, Proposition~\ref{prop:global_cdf} implies that counterfactual estimators that are continuous functionals of the primitive CDFs are consistent under the supremum norm, including the support-endpoint revenue estimator.\footnote{When $(n_\tau)_{\tau\in\mathcal T}$ bidders participate with at least two bidders and primitive distributions supported on $[\underline v,\bar v]$, expected SPA revenue satisfies
+\[
+|R_n(G)-R_n(F)|
+\le
+(\bar v-\underline v)
+\sum_{\tau\in\mathcal T}
+n_\tau\|G_\tau-F_\tau\|_\infty.
+\]
+Assigning probability outside the maintained support to its endpoints cannot increase the uniform CDF error relative to the true distributions.} Under full support of the true distributions, $\ell_{\tau,L}$ and $u_{\tau,L}$ converge in probability to the support endpoints and the optimistic and pessimistic revenue bounds converge to the true SPA revenue. The two support-free approaches preserve global CDF consistency, but consistency of their revenue estimates requires additional control of the tails of the estimated distributions.
+
+% Production: counterfactuals-10000-20261121; seeds 1--10000; source commit 8ca7072.
+% The first-stage
+% convolution grid has $\max\{10000,L\}$ points.\footnote{
+% On eight paired samples at each of $L=500,2500,25000$, doubling or
+% quadrupling this grid and direct kernel checks on one sample per $L$
+% change SPA revenue by at most $1.02\times10^{-5}$, below $0.09$ of its
+% Monte Carlo standard error. These sample-specific checks do not establish
+% a uniform approximation bound. The generating equilibrium uses 1,000
+% grid points; refining to 4,000 changes its FPA reference by
+% $1.6\times10^{-7}$.}
+
+% We consider SPA revenues under bidder counts $(3,2)$,
+% $(4,2)$, and $(3,3)$, corresponding to the baseline and
+% entry of one additional bidder of either type. Primitive distributions
+% are recovered once using the original bidder counts and held fixed
+% across counterfactuals; entrants draw independently from their
+% respective type distributions. All five estimators use the same
+% recovered primitive CDFs in each replication. We integrate SPA revenue
+% exactly between the jumps of each completed step CDF. No second-stage value-density smoothing or additional FPA equilibrium
+% solve enters these revenue calculations.
+
+\paragraph{Results.}
+Figure~\ref{fig:cf_spa_winner} compares the five CDF-based estimators for the baseline and the two entry scenarios. Shades are the empirical 5th--95th percentiles, and the population references use the true full-support distributions. The baseline panel also reports observed mean winning bids and their FPA population reference. Both entry panels repeat true baseline SPA revenue to make the revenue gains from entry visible.
+
+In the baseline $(3,2)$ scenario, increasing $L$ from 500 to 25,000 moves the mean pessimistic and optimistic revenues from $1.4024$ and $1.4509$ to $1.4318$ and $1.4335$, respectively, around true SPA revenue $1.4329$. The mean effect of tail completions thus falls from $0.0485$ to $0.0016$ because, as the number of observations increases, more of the tails are estimated and less needs to be completed. The support-endpoint mean rises from $1.4043$ to $1.4320$, while the recovered-endpoint mean falls from $1.4490$ to $1.4333$. Both approach the true SPA revenue. 
+
+CDF normalization remains consequential. Its baseline mean falls
+from $1.6536$ to $1.5298$, remaining above true revenue at the largest
+sample size. At $L=25,000$, mean normalized revenues under $(4,2)$
+and $(3,3)$ are $1.6090$ and $1.6661$, compared with true revenues
+$1.5174$ and $1.5986$. Conditioning on finite recovered values removes
+substantial estimated lower-tail mass: at that sample size its mean
+is $24.8$ percent for type 1 and $7.5$ percent for type 2, compared
+with unresolved upper-tail masses of $1.3$ and $1.5$ percent.
+Scaling up the density in the estimated region thus increases relatively large values and can distort the revenue estimates significantly. 
+
+\begin{figure}[!htbp]
+    \centering
+    
+    \includegraphics[width=\linewidth]
+    {figures/simulations/counterfactual_five_methods_10000_20261121.pdf}
+\caption{SPA counterfactual revenue and tail completions.}
+\label{fig:cf_spa_winner}
+\par\smallskip
+\footnotesize\raggedright
+\textit{Note:} Colored lines show means, and shading indicates the 5th-95th percentiles of the corresponding Monte Carlo distributions. Black dashed lines mark true SPA revenue for each panel's bidder counts. Gray dotted lines in the entry panels repeat true baseline $(3,2)$ SPA revenue. The baseline panel additionally shows observed mean winning
+bids and the gray dash-dotted theoretical FPA reference revenue. True baseline SPA and FPA revenues nearly coincide.
+\par
+\end{figure}
+\clearpage
+\section{Extensions and Inference}\label{section:discussion}
+\subsection{Boundary estimation and support recovery}
+
+Theorem~\ref{thm:rate} establishes consistency and uniform convergence rates for a fixed interior region as $L\to\infty$. Extending the uniform density-rate result to regions approaching the support boundaries requires additional analysis.\footnote{\citet{hickman2015replacing} use boundary-corrected kernels to avoid sample trimming, while \citet{zincenko2024estimation} uses local extrapolation of the inverse bid function near the support endpoints. \citet{hernandez2018simple} provide a method-of-moments alternative. Separate analysis is needed to adapt these approaches to the asymmetric winner-only setting.} Recovery of the lower tail is hindered by the fact that low bids rarely win. This slows down the rate even in symmetric settings \citep{menzel2013large}. The corresponding global uniform rates and the role of bidder asymmetries for the estimator studied here remain to be established.
+
+An extension of the fixed-interior analysis allows the excluded tail regions to shrink with sample size, i.e., expands the interior region, as \citet{menzel2013large} study. In their analysis, tail scarcity and the behavior of the inverse map can slow uniform convergence, while sample-size-dependent trimming or regularization controls the unstable tails. Thereby, one can study the recovery of the entire distribution and associated functionals, whereas this work primarily establishes density rates on fixed interior regions. While Theorem~\ref{thm:rate} supports consistent estimation of counterfactual bounds on fixed interior regions and may determine their convergence rates, it cannot inform counterfactual estimations that depend on the entire support. 
+
+The support-constrained counterfactual estimators rely on maintained bounds for the value support. Given the difficulty of recovering values near the boundaries, how best to estimate or otherwise restrict these bounds warrants further investigation.
+
+
+\subsection{Inference on interior densities and CDFs}
+
+The results above establish uniform density rates on fixed interior regions and global CDF consistency when the retained bid region expands toward the full bid support. Constructing confidence intervals for densities and CDFs as well as counterfactual outcomes requires additional distributional results.
+
+For symmetric IPV first-price auctions with all bids observed, \citet{MaMarmerShneyerov2019} establish pointwise asymptotic normality of the GPV density estimator. For uniform inference, they approximate the distribution of the supremum of the absolute studentized estimation-error process with the corresponding supremum of an $L$-dependent centered Gaussian process. Their bootstrap consistently approximates this supremum distribution, yielding asymptotically valid uniform confidence bands. This result does not establish weak convergence of the entire estimation-error process to a fixed Gaussian process, and the supremum approximation alone does not provide a distributional approximation for general counterfactual estimators.
+
+The approach of \citet{MaMarmerShneyerov2019} offers a possible starting point for inference on type-specific densities and CDFs in this setting, including uniform confidence bands over the retained interior regions. An extension would need to account for the winner-only inversion, the product-limit reconstruction, and the final order-statistic transformation. Smoothing bias would also have to be controlled through suitable bandwidth choices or bias correction. The bandwidth conditions required for inference may differ from those in Theorem~\ref{thm:rate}.
+
+Such an extension would need to account for dependence between the estimation errors of the CDF and PDF and across bidder types. A bootstrap that resamples whole auctions and recomputes all estimation steps is a natural candidate. Establishing its validity would require showing that it reproduces the relevant joint distributions.
+
+\subsection{Inference on counterfactuals}
+The optimistic and pessimistic completions in Section~\ref{sec:counterfactuals_sim}  quantify sensitivity to unresolved tails while preserving the estimated CDFs on the retained intervals. They do not account for sampling uncertainty in those CDFs. Moreover, the retained intervals are themselves selected from the data. Inference needs to account for that and could proceed by projecting confidence bands for the primitive CDFs onto counterfactual outcomes or by studying the counterfactual estimators directly.
+
+\paragraph{Projection from uniform confidence bands.}
+One approach starts from confidence bands with joint coverage for the primitive CDFs across bidder types on the retained intervals. Consider all full distributions that satisfy these bands and the maintained support restriction. Taking the infimum and supremum of the counterfactual over this collection gives a projected confidence interval that allows both the interior CDFs and their tail completions to vary.
+
+With data-dependent retained intervals, joint coverage must remain valid on the selected regions, even though their endpoints are held fixed when computing the projection.\footnote{An alternative is to choose interior intervals in advance or using data from pilots and then hold them fixed for subsequent estimation. This gives a fixed-interior inference problem.} Whenever the bands jointly cover the true CDFs on those regions, the admissible collection contains the true distributions and every admissible completion of their retained interiors. The projected interval therefore covers the true counterfactual and the completion range obtained from the true CDFs on the selected intervals. For SPA revenue, CDF bands suffice. Additional density bands may tighten the projection, provided coverage is joint, and their restrictions are compatible with the CDFs. Establishing such coverage near support boundaries requires analysis beyond fixed-interior results.
+
+\paragraph{Direct inference on revenue.}
+Alternatively, one may study the estimation error of counterfactual estimators directly. Examples include the optimistic and pessimistic completion estimators and the support-endpoint estimator for SPA revenue. For the optimistic and pessimistic estimators, the relevant errors are relative to the revenue bounds obtained from the true CDFs on the same retained intervals.
+
+Characterizing the properties of these estimators remains challenging. Although this approach does not require confidence bands for the recovered CDFs, the effects of trimming and tail completion must still be controlled. For symmetric IPV first-price auctions, \citet{zincenko2024estimation} studies counterfactual revenue as a function of the reserve price. He establishes a uniform linear approximation for the revenue estimation error in terms of the first-step bid-density estimator and shows that bootstrap-based confidence intervals and uniform confidence bands are valid. Similarly, \citet{andreyanov2021nonparametric} develop uniform inference on counterfactual revenues and other policy-relevant functionals by exploiting their linearity in the value quantile function. \citeauthor{zincenko2024estimation}'s CDF-based approach provides a particularly natural starting point for the revenue estimators considered here.
+
+An extension would require an analogous expansion that accounts for winner-only inversion, product-limit reconstruction, and the maximum-to-primitive transformation. Moreover, unlike in the symmetric setting, revenue depends on several type-specific CDFs, requiring joint control of their estimation errors. For the optimistic and pessimistic completion, the analysis would also need to account for the data-dependent selection of the retained intervals. An auction-level bootstrap that recomputes all estimation steps is a natural candidate for approximating the relevant joint distribution. Establishing its validity would require showing that it reproduces the joint estimation errors while controlling for bias.
+
+\section{Empirical illustration}\label{sec:empirical}
+\subsection{Data and estimation}
+\label{sec:ted-setting}
+
+We illustrate the estimator's implementation using public procurement data from the European Union, recorded in the Tenders Electronic Daily (TED). We use the 2015--2023 award extracts \citep{ted2024codebook} and choose Poland because it has the most complete reported outcomes: about 588,000 records that consistently report the award amount, winner's SME status, and total and SME tender counts, before further restrictions. Our application focuses on medical equipment (CPV~331) and pharmaceuticals (CPV~336). Non-SME participation is total minus SME tenders \citep{ec2015forms}.
+
+The sample is restricted to awards to a single firm in open, non-framework procedures with valid payments, participation counts, and buyer-reported initial estimates, and 2--100 tenders. We focus on awards for which price is the primary award criterion.
+
+The estimator is applied to data split into cells, indexed by $s$, consisting of awards in the same sector with the same number of SME tenders and non-SME tenders. The eligible sample contains 24 pharmaceutical cells with 44,176 awards and 21 equipment cells with 32,683 awards. Appendix~\ref{app:empirical-figures} discusses the sample restrictions in greater detail.
+
+\paragraph{Homogenization.}
+To account for observed differences in contract size and characteristics, we homogenize the observations following \citet[Section~6.1.1]{athey2007nonparametric}. Separately within each sector, we use all screened awards to estimate
+\[
+\log P_i=\alpha_{s(i)}+z_i'\beta+u_i,
+\qquad
+\widetilde P_i=P_i\exp\!\left[-(z_i-\bar z)'\widehat\beta\right].
+\]
+Here $P_i$ denotes the payment for award $i$, $s(i)$ denotes its estimation cell, and $\alpha_{s(i)}$ is the corresponding cell fixed effect. The controls $z_i$ include the log buyer-reported initial estimate and indicators for year, four-digit CPV, and region where the contract is performed. $\bar z$ is the vector of their sector means.
+
+This procedure assumes that observed characteristics multiply all bidders' costs, and hence equilibrium payments, by the same positive factor.
+
+\paragraph{Inversion and cost distributions.}
+For each cell $s$, we apply the estimator from Section~\ref{sec:estimation} to the transformed payments $b_i=-\widetilde P_i$. We use the triweight kernel and baseline bandwidth specification ($c=1$) from Section~\ref{sec:simulations}. In addition to bandwidth trimming, we exclude the outer 2.5\% of payments at each end from finite inversion. Writing $h_{r,s}$ for the first-stage bandwidth in cell $s$, the retained payment interval is
+\[
+\widehat B_s=
+\left[
+\max\{\widetilde P_{\min,s}+h_{r,s},Q_{.025,s}\},
+\min\{\widetilde P_{\max,s}-h_{r,s},Q_{.975,s}\}
+\right],
+\]
+where $Q_{q,s}$ is the empirical $q$-quantile of homogenized payments in cell $s$. Theorem~\ref{thm:rate} does not directly cover this data-dependent trimming rule. Because the quantile-trimming fractions remain fixed as the sample grows, Proposition~\ref{prop:global_cdf} also does not directly apply.
+
+Figure~\ref{fig:ted-cell-cdfs} shows the estimated individual cost CDFs for the three largest cells in each sector that contain both bidder types. Figure~\ref{fig:ted-aggregate-cdfs} in Appendix~\ref{app:empirical-figures} reports CDFs aggregated across the successfully estimated mixed cells.
+
+\begin{figure}[!htbp]
+\centering
+
+\includegraphics[width=\textwidth]{figures/empirical_illustration/cell_cdfs.png}
+\caption{Estimated cost CDFs in the three largest mixed cells of each sector.}
+\label{fig:ted-cell-cdfs}
+\par\smallskip
+\footnotesize\raggedright
+\textit{Note:} Titles indicate bidder composition, and $N$ is the number of lot observations. Costs are measured in thousands of homogenized euros. The CDFs retain unresolved tail mass.
+\par
+\end{figure}
+The estimated CDFs suggest that SMEs have a cost advantage in both sectors, with a more pronounced advantage in pharmaceuticals.
+
+\subsection{Counterfactual payments}
+We compare observed first-price procurement payments with second-price procurement (SPA), keeping participation fixed or adding one SME or one non-SME. Holding the type-specific cost distributions fixed, we use the estimates from the $(1,1)$ cells for the scenarios $(1,1)$, $(2,1)$, and $(1,2)$. Additional bidders draw independently from their respective type distributions. The $(1,1)$ cells contain 5,426 pharmaceutical and 5,543 equipment awards. Relative to the observed FPA, baseline SPA changes the auction format alone. Comparisons across SPA scenarios isolate the effect of entry.
+
+
+\paragraph{Assumed cost support.}
+Unlike in the simulations, the population cost support is unknown. The optimistic and pessimistic completions, as well as the support-endpoint estimator, therefore require assumptions on the support endpoints. The recovered-endpoint and normalized-CDF estimators do not require such assumptions.
+
+Suppressing the sample-size index, let $\ell_\tau$ and $u_\tau$ denote the smallest and largest finite recovered costs with positive estimated mass for type $\tau$, respectively. Writing $\underline c_{\mathrm{fin}}=\min_\tau\ell_\tau$ and $\overline c_{\mathrm{fin}}=\max_\tau u_\tau$, we make the ad hoc support assumption
+\[
+[\underline c,\bar c]=[\underline c_{\mathrm{fin}}-D,\overline c_{\mathrm{fin}}+D],
+\]
+where $D$ is the interquartile range of the equally weighted mixture of the two estimated primitive cost distributions, each conditional on its finite component.\footnote{Appendix~\ref{app:empirical-figures} reports $\underline c_{\mathrm{fin}}, \overline c_{\mathrm{fin}}, \underline c$ and $\bar c$  in homogenized euros.}
+
+We apply the completion methods from Section~\ref{sec:counterfactuals_sim}, with optimism and pessimism defined from the buyer's perspective. By construction, the assumed support contains all finite recovered costs; hence, the recovered-endpoint payment lies between the optimistic and pessimistic bounds.
+
+We estimate expected counterfactual SPA payments directly from the estimated CDF. Table~\ref{tab:ted-counterfactual-payments} reports the percentage changes relative to the observed mean homogenized FPA payment in the corresponding $(1,1)$ cell, calculated as $100(\widehat\mu^{\mathrm{CF}}/\bar P^{\mathrm{FPA}}-1)$, where $\widehat\mu^{\mathrm{CF}}$ denotes the estimated expected counterfactual payment. Negative entries indicate savings.
+
+\begin{table}[!htbp]
+\centering
+\small
+\caption{Counterfactual payment changes relative to observed FPA (\%)}
+\label{tab:ted-counterfactual-payments}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lcrrrr}
+\toprule
+Auction & Bidders by type & Normalization &
+\shortstack{Recovered\\endpoints} & Optimistic & Pessimistic \\
+\midrule
+\multicolumn{6}{l}{\textit{Pharmaceuticals (CPV 336);
+mean FPA: EUR~10,418}} \\
+FPA (observed) & (1,1) & 0.0 & 0.0 & 0.0 & 0.0 \\
+SPA & (1,1) & -33.9 & -22.2 & -22.2 & 1.3 \\
+SPA + SME & (2,1) & -68.6 & -57.8 & -58.0 & -52.6 \\
+SPA + non-SME & (1,2) & -57.6 & -47.5 & -47.8 & -41.4 \\
+\midrule
+\multicolumn{6}{l}{\textit{Medical equipment (CPV 331);
+mean FPA: EUR~8,706}} \\
+FPA (observed) & (1,1) & 0.0 & 0.0 & 0.0 & 0.0 \\
+SPA & (1,1) & -29.9 & -19.9 & -20.2 & 6.1 \\
+SPA + SME & (2,1) & -64.2 & -53.0 & -53.6 & -47.1 \\
+SPA + non-SME & (1,2) & -57.0 & -46.3 & -47.0 & -40.3 \\
+\bottomrule
+\end{tabular}
+\par\smallskip
+\footnotesize\raggedright
+\textit{Note:} Bidder counts refer to SMEs and non-SMEs, respectively. Entries are percentage changes relative to the observed mean homogenized FPA payment in the sector's baseline $(1,1)$ cell; negative values indicate savings. The optimistic and pessimistic bounds condition on the assumed support and exclude sampling uncertainty.
+\par
+\end{table}
+
+At unchanged participation, the optimistic and pessimistic completion estimators suggest a possible range of counterfactual payments from switching from an FPA to an SPA that includes both savings and payment increases. Adding an SME yields larger savings than adding a non-SME under each reported treatment in both sectors. The recovered-endpoint estimates suggest substantially smaller savings than the normalized-CDF estimates. These findings remain illustrative given the difficulty of recovering the tails, the negative implied costs, and the assumptions underlying homogenization, the cost support, and the allocation rule.
+
+
+\section{Conclusion}
+This paper studies a GPV-style estimator for type-specific value distributions in asymmetric IPV first-price auctions using data that observe only the winning bid, the winner's type, and bidder counts by type. Building on an existing identification and estimation strategy, we show that accounting for the censored data preserves the GPV benchmark rate (all bids observed and symmetric bidders) for value densities on fixed compact interior regions under suitable smoothness and bandwidth conditions. Moreover, we establish global CDF consistency for an estimator that lets the retained bid region expand toward the full bid support, implying consistency for several counterfactual estimators as well. 
+
+Simulations show that despite the same convergence rate as in the GPV setting,  finite-sample accuracy can differ significantly: lower-tail recovery remains difficult because low bids rarely win, which is less of an issue in GPV. 
+Simulations under homogeneity and asymmetry further reveal the role of bidder asymmetries when only winning bids are observed. Pooling improves estimation of $f_2$ but leaves the dominant lower-tail errors for $f_1$ largely unchanged. Asymmetries instead can substantially influence estimation accuracy by changing the probability that low bids of a given type win.
+When studying counterfactuals, the tails that are not reliably recovered in finite samples require additional treatment. For expected revenue in second-price auctions, the optimistic and pessimistic bounds quantify the effect of unresolved tails and tighten considerably as sample size increases. The simulations also show that CDF normalization is consequential: removing the unresolved tail masses and rescaling the finite probability masses to sum to one can produce revenue estimates outside the range attainable by any completion that preserves the estimated interior CDFs within the maintained support. This effect attenuates as the sample size increases but is still pronounced in large samples. 
+
+Polish procurement data are used to demonstrate the estimator's implementation. The estimated cost distributions suggest that SMEs have a cost advantage in both pharmaceuticals and medical equipment, with a more pronounced advantage in pharmaceuticals. These findings remain subject to strong assumptions and warrant closer examination of outliers, further homogenization, and greater incorporation of industry-specific knowledge about contracts, hidden reserve prices, and the information available to bidders. 
+
+Several directions remain for future research, including boundary estimation, support recovery, and feasible inference of value densities, CDFs, and counterfactual outcomes; see Section~\ref{section:discussion}.
+\clearpage
+% =========================================================
+\appendix
+\section{Auxiliary Results and Proofs}\label{app:section:aux_and_proofs}
+\subsection{Auxiliary results}\label{app:aux_results}
+\begin{lemma}[GPV-style smoothness of equilibrium bids and inverses]\label{lem:beta_phi_smooth_gpv}
+Under Assumption~\ref{ass:A1} and Corollary~\ref{cor:lebrun}, for each $\ell\in\mathcal T$ the inverse bid function $\phi_\ell$
+admits up to $R+1$ continuous bounded derivatives on $\mathcal B_1$.
+Consequently, $\beta_\ell=\phi_\ell^{-1}$ admits up to $R+1$ continuous bounded derivatives on $\mathcal V_{\ell,1}$.
+
+Moreover, there exist finite constants $0<c_{\phi}\le C_{\phi}<\infty$ and $0<c_{\beta}\le C_{\beta}<\infty$ such that
+\[
+\begin{aligned}
+0<c_{\phi}
+&\le \inf_{b\in \mathcal B_1}\phi_\ell'(b)
+\le \sup_{b\in \mathcal B_1}\phi_\ell'(b)
+\le C_{\phi}<\infty,\\
+0<c_{\beta}
+&\le \inf_{v\in\mathcal V_{\ell,1}}\beta_\ell'(v)
+\le \sup_{v\in\mathcal V_{\ell,1}}\beta_\ell'(v)
+\le C_{\beta}<\infty.
+\end{aligned}
+\]
+\end{lemma}
+\begin{proof}
+\textbf{Step 1: ODE representation (stacked FOCs).}
+For $b\in \mathcal B_1$ define
+\[
+s_\ell(b):=\frac{1}{\phi_\ell(b)-b},
+\qquad
+u_\ell(b):=\lambda_\ell(\phi_\ell(b))\,\phi_\ell'(b),
+\qquad \ell\in\mathcal T.
+\]
+Stack $s(b):=(s_\ell(b))_{\ell\in\mathcal T}$ and $u(b):=(u_\ell(b))_{\ell\in\mathcal T}$.
+By Corollary~\ref{cor:lebrun}(ii), the first-order conditions can be written compactly as
+\[
+M(n)\,u(b)=s(b),
+\]
+where $M(n)$ is the $K\times K$ matrix with entries $M_{\ell\ell}=n_\ell-1$ and $M_{\ell k}=n_k$ for $k\neq \ell$. It can be shown that $\det M(n)=(-1)^{K-1}(N-1)\neq0$ when $N\geq 2$. Hence $M(n)$ is invertible and $u(b)=M(n)^{-1}s(b)$.
+
+Now define $\Lambda(v):=\mathrm{diag}(\lambda_k(v_k))_{k\in\mathcal T}$.
+Since $u(b)=\Lambda(\phi(b))\,\phi'(b)$, we obtain the ODE system
+\[
+\phi'(b)=\Lambda(\phi(b))^{-1}M(n)^{-1}s(b)
+\]
+
+\textbf{Step 2: Regularity of the ODE right-hand side and $C^{R+1}$ smoothness.}
+By Assumption~\ref{ass:A1}, each $\lambda_k(v)=f_k(v)/F_k(v)$ is $C^R$ and bounded away from $0$ and $\infty$ on $\mathcal V_{k,1}$,
+so $v\mapsto \Lambda(v)^{-1}$ is $C^R$ and bounded on $\prod_k \mathcal V_{k,1}$.
+By Corollary~\ref{cor:lebrun}(iii), for $b\in \mathcal B_1$ we have $\phi_\ell(b)-b\ge c_\Delta$, so
+$(b,v)\mapsto (1/(v_\ell-b))_{\ell\in\mathcal T}$ is $C^\infty$ on a neighborhood of the compact set traced by $\{(b,\phi(b)):\,b\in \mathcal B_1\}$.
+Therefore, the ODE right-hand side is $C^R$ in $(b,v)$ on a neighborhood of that compact set.
+Standard ODE regularity implies that any $C^1$ solution is in fact $C^{R+1}$ on $\mathcal B_1$, with bounded derivatives on the compact set.
+
+\textbf{Step 3: Two-sided derivative bounds for $\phi'$ and $\beta'$.}
+By Corollary~\ref{cor:lebrun}(iv), there exist constants $0<c_{\beta'}\le C_{\beta'}<\infty$ such that
+$c_{\beta'}\le \beta_\ell'(v)\le C_{\beta'}$ for all $v\in\mathcal V_{\ell,1}$.
+Using $\phi_\ell'(b)=1/\beta_\ell'(\phi_\ell(b))$ and $\phi_\ell(\mathcal B_1)\subset \mathcal V_{\ell,1}$ gives
+\[
+\frac{1}{C_{\beta'}} \le \inf_{b\in \mathcal B_1}\phi_\ell'(b)\le \sup_{b\in \mathcal B_1}\phi_\ell'(b)\le \frac{1}{c_{\beta'}}.
+\]
+Finally, the inverse function theorem yields $\beta_\ell\in C^{R+1}$ on $\mathcal V_{\ell,1}$ and $\beta_\ell'(v)=1/\phi_\ell'(\beta_\ell(v))$, implying the stated bounds for $\beta_\ell'$.
+\end{proof}
+
+\begin{corollary}[Inherited smoothness of $H,\Gamma,\gamma,r$]\label{cor:inherit_H_Gamma_gamma_r_gpv}
+Assume Assumption~\ref{ass:A1}, Corollary~\ref{cor:lebrun}, and Proposition~\ref{prop:g_C_Rplus1_gpv}.
+Define within-type maxima $G_\ell^{\max}(b):=G_\ell(b)^{n_\ell}$ with density $g_\ell^{\max}=(G_\ell^{\max})'$,
+the transaction-price CDF $H(b):=\prod_{k\in\mathcal T}G_k^{\max}(b)$ with density $h:=H'$,
+and the type-$\ell$ subdistribution $\Gamma_\ell(b):=\Pr(B\le b,\,J=\ell)$ with subdensity $\gamma_\ell:=\Gamma_\ell'$.
+Then, on $\mathcal B_1$:
+\begin{enumerate}[label=(\roman*)]
+\item $G_\ell$ and $G_\ell^{\max}$ are $C^{R+2}$; and $g_\ell$ and $g_\ell^{\max}$ are $C^{R+1}$.
+\item $H$ is $C^{R+2}$ and $h$ is $C^{R+1}$.
+\item Each subdensity satisfies $\gamma_\ell(b)=g_\ell^{\max}(b)\prod_{k\neq \ell}G_k^{\max}(b)$, hence $\gamma_\ell$ ,is $C^{R+1}$ and $\Gamma_\ell$ is $C^{R+2}$.
+\item The reverse hazard $r_\ell(b):=\gamma_\ell(b)/H(b)$ is $C^{R+1}$ on $\mathcal B_1$.
+\end{enumerate}
+\end{corollary}
+\begin{proof}
+\textbf{(i)} By Proposition~\ref{prop:g_C_Rplus1_gpv}, $g_\ell\in C^{R+1}$ and $G_\ell\in C^{R+2}$ on $\mathcal B_1$.
+Because $x\mapsto x^{n_\ell}$ is $C^\infty$ on $[0,1]$, it follows that $G_\ell^{\max}=G_\ell^{n_\ell}\in C^{R+2}$ on $\mathcal B_1$.
+Differentiating,
+\[
+g_\ell^{\max}(b)=(G_\ell^{\max})'(b)=n_\ell\,G_\ell(b)^{n_\ell-1}g_\ell(b),
+\]
+a product of $C^{R+1}$ functions, hence $g_\ell^{\max}\in C^{R+1}$ on $\mathcal B_1$.
+
+\textbf{(ii)} Since $H(b)=\prod_{k\in\mathcal T}G_k^{\max}(b)$ is a finite product of $C^{R+2}$ functions, we have $H\in C^{R+2}$ on $\mathcal B_1$.
+Differentiating yields $h=H'\in C^{R+1}$ on $\mathcal B_1$.
+
+\textbf{(iii)} Under the maintained IPV model, the within-type maxima $\{B_k^{\max}\}_{k\in\mathcal T}$ are independent and ties occur with probability zero.
+Therefore, for $b\in \mathcal B_1$,
+\[
+\gamma_\ell(b)=\Pr(J=\ell,\,B\in db)/db
+= g_\ell^{\max}(b)\prod_{k\neq \ell}G_k^{\max}(b).
+\]
+The right-hand side is a product of $C^{R+1}$ functions, so $\gamma_\ell\in C^{R+1}$ on $\mathcal B_1$ and integrating gives $\Gamma_\ell\in C^{R+2}$.
+
+\textbf{(iv)} On the compact interior set $\mathcal B_1$, $H$ is continuous and strictly positive (indeed $H(b)>0$ for all $b>\underline b$ by definition of the lower support endpoint), hence $\inf_{b\in \mathcal B_1}H(b)>0$.
+Division therefore preserves $C^{R+1}$ regularity, so $r_\ell=\gamma_\ell/H\in C^{R+1}$ on $\mathcal B_1$.
+\end{proof}
+
+
+
+
+
+\subsection{Proofs}\label{app:proofs}
+\begin{proof}[Proof of Lemma~\ref{lem:ac_bids_maxima}]
+Index individual bidders by $i$, with bid CDFs $G_i$.
+Absolutely continuous values and strictly increasing strategies imply
+atomless bids, so each $G_i$ is continuous. Hence expected payoffs
+$(v-b)\prod_{j\ne i}G_j(b)$ are continuous in $(v,b)$.
+Together with continuity of the strategies and full value support,
+this extends optimality to every value: any profitable deviation
+would persist on a set of positive probability.
+
+Write $a_i=\beta_i(\underline v)$ and let $a=\max_i a_i$.
+If $a>\underline v$, a bidder attaining this maximum earns negative
+expected profit at values sufficiently close to $\underline v$,
+so $a\le\underline v$. Every $v>\underline v$ can then earn positive
+profit by bidding in $(\underline v,v)$. Positive profit requires
+bidding above every opponent's lower endpoint; continuity therefore
+forces all $a_i=a$. If $a<\underline v$, the lowest-value bidder
+could profitably bid in $(a,\underline v)$.
+Hence $a_i=\underline v$ for all $i$.
+
+Let $\bar b_i:=\beta_i(\bar v)$ denote bidder $i$'s highest
+equilibrium bid. Strict monotonicity and positive profit give
+$\bar b_i\in(\underline v,\bar v)$. If these endpoints differ,
+choose $i$ and $j$ with the smallest and largest,
+so $\bar b_i<\bar b_j$.
+
+At value $\bar v$, bidder $j$ would earn more by bidding $\bar b_i$
+than bidder $i$ earns in equilibrium: she certainly beats $i$,
+whereas $i$ does not always beat $j$; the remaining opponents are
+the same and are all beaten with positive probability.
+Optimality therefore requires $j$'s equilibrium expected profit
+to exceed $i$'s. But $i$ can bid $\bar b_j$, win with probability
+one, and earn $j$'s equilibrium expected profit, $\bar v-\bar b_j$.
+This contradiction establishes a common upper endpoint $\bar b$.
+
+The inverse function theorem and $G_\tau=F_\tau\circ\phi_\tau$
+give local absolute continuity on $(\underline b,\bar b)$ with
+density $g_\tau=(f_\tau\circ\phi_\tau)\phi_\tau'$ almost everywhere.
+The absence of endpoint atoms extends absolute continuity to the
+full support. Finally, differentiating
+$G_\tau^{\max}=G_\tau^{n_\tau}$ gives
+$g_\tau^{\max}=n_\tau G_\tau^{n_\tau-1}g_\tau$ almost everywhere.
+\end{proof}
+
+\begin{proof}[Proof of Lemma~\ref{lem:asym_inversion_allbids}]
+Fix a bidder of type $\tau$ with value $v$. If she bids $b$, her probability of winning equals
+\[
+H_{-\tau}(b)
+=
+G_\tau(b)^{\,n_\tau-1}\prod_{\ell\neq \tau}G_\ell(b)^{\,n_\ell}.
+\]
+Her expected payoff from bidding $b$ is $\pi_\tau(b;v)=(v-b)\,H_{-\tau}(b)$.
+By the continuity argument in the proof of Lemma~\ref{lem:ac_bids_maxima}, equilibrium bids are optimal at every value. Fix an interior bid $b$ at which all $G_\ell$ are differentiable and set $v=\phi_\tau(b)$. The first-order condition gives
+\[
+0=\frac{\partial}{\partial b}\pi_\tau(b;v)
+=
+-\,H_{-\tau}(b)+(v-b)\,H_{-\tau}'(b),
+\]
+Since $H_{-\tau}(b)>0$ and $H_{-\tau}'(b)\ge0$, this condition implies $H_{-\tau}'(b)>0$. Hence
+\[
+v=b+\frac{H_{-\tau}(b)}{H_{-\tau}'(b)}.
+\]
+Next,
+\[
+\frac{H_{-\tau}'(b)}{H_{-\tau}(b)}
+=\frac{d}{db}\log H_{-\tau}(b)
+=
+(n_\tau-1)\frac{g_\tau(b)}{G_\tau(b)}
++\sum_{\ell\neq \tau}n_\ell\frac{g_\ell(b)}{G_\ell(b)}.
+\]
+Substituting into the previous display and setting $v=\phi_\tau(b)$ yields \eqref{eq:asym_inversion_allbids} for almost every interior bid.
+\end{proof}
+
+
+%\begin{proof}[Proof of Lemma~\ref{lem:competing_risks}]
+%Independence implies
+%\[
+%H(b)=\Pr(B\le b)=\Pr(B_\ell^{\max}\le b\ \forall \ell)=\prod_{\ell\in\mathcal T} G_\ell^{\max}(b).
+%\]
+%Moreover, for each $\tau$,
+%\[
+%d\Gamma_\tau(b)
+%=
+%\Pr(J=\tau,\ B\in db)
+%=
+%\left(\prod_{\ell\neq\tau} G_\ell^{\max}(b)\right)\, dG_\tau^{\max}(b).
+%\]
+%Divide by $H(b)=G_\tau^{\max}(b)\prod_{\ell\neq\tau}G_\ell^{\max}(b)$ to obtain
+%\[
+%\frac{d\Gamma_\tau(b)}{H(b)}=\frac{dG_\tau^{\max}(b)}{G_\tau^{\max}(b)}=d\log G_\tau^{\max}(b).
+%\]
+%Integrate from $b$ to $\bar b$ and use $G_\tau^{\max}(\bar b)=1$ to get \eqref{eq:crm_inversion}. %Noticethat $H(b)>0 \quad \forall b\in \mathcal B_1$. 
+%\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:identification_winneronly}]
+From the distribution of $(B,J)$, the subdistributions $\Gamma_\tau$ and $H=\sum_{\ell}\Gamma_\ell$ are identified.
+Under the maintained model, bids are independent across bidders and types; hence the within-type maxima $\{B_\tau^{\max}\}_{\tau\in\mathcal T}$ are independent.
+Lemma~\ref{lem:competing_risks} therefore identifies each $G_\tau^{\max}$ via \eqref{eq:crm_inversion}.
+By \eqref{eq:max_to_individual_cdf}, this identifies each individual bid CDF $G_\tau$.
+
+By Lemma~\ref{lem:ac_bids_maxima}, each $G_\tau$ and $G_\tau^{\max}$ is absolutely continuous on $(\underline b,\bar b)$ and admits densities $g_\tau$ and $(G_\tau^{\max})'$.
+Consequently, \eqref{eq:reverse_hazard} identifies $r_\tau=(G_\tau^{\max})'/G_\tau^{\max}$ from $(\Gamma_\tau,H)$, and $g_\tau/G_\tau = r_\tau/n_\tau$.
+Substituting these ratios into the asymmetric inversion \eqref{eq:asym_inversion_allbids} yields \eqref{eq:winneronly_inversion}, identifying $\phi_\tau$ almost everywhere and, by continuity, everywhere on $(\underline b,\bar b)$ for each $\tau$.
+
+Finally, $\beta_\tau=\phi_\tau^{-1}$ is identified on $(\underline v,\bar v)$, and strict monotonicity implies
+$F_\tau(v)=\Pr(V_\tau\le v)=\Pr(B_\tau\le \beta_\tau(v))=G_\tau(\beta_\tau(v))$ for $v\in(\underline v,\bar v)$.
+\end{proof}
+% \begin{proof}[Proof of Lemma~\ref{lem:mass_trim_max_vs_prim}]
+% Write
+% \[
+% w_{\tau m}
+% :=
+% \Delta\widehat G_\tau^{\max}(b_m),
+% \qquad
+% \mathcal I_\tau
+% :=
+% \left\{
+% m:
+% b_m\in\mathcal B_{1,L}
+% \right\}.
+% \]
+% By the definition of $\widehat f_\tau^{\max}$ in
+% \eqref{eq:fhat_max_def}, the finiteness of the sum, and the normalization
+% of $K_f$,
+% \begin{align*}
+% \int_{\mathbb R}\widehat f_\tau^{\max}(v)\,dv
+% &=
+% \sum_{m\in\mathcal I_\tau}
+% w_{\tau m}
+% \int_{\mathbb R}
+% \frac{1}{h_f}
+% K_f\!\left(
+% \frac{v-\widehat\phi_\tau(b_m)}{h_f}
+% \right)\,dv \\
+% &=
+% \sum_{m\in\mathcal I_\tau}
+% w_{\tau m}
+% \int_{\mathbb R}K_f(u)\,du \\
+% &=
+% \sum_{m\in\mathcal I_\tau}w_{\tau m}.
+% \end{align*}
+
+% Under the extended pseudo-value mapping, the residual mass
+% $\widehat w_{\tau,-\infty}$ and the weights attached to nodes below the
+% retained region are included in both finite-line limits of
+% $\widehat F_\tau^{\max}$. The weights attached to nodes above the
+% retained region are included in neither limit. Hence
+% \[
+% \lim_{v\to-\infty}\widehat F_\tau^{\max}(v)
+% =
+% \widehat w_{\tau,-\infty}
+% +
+% \sum_{\{m:\,
+% b_m<\inf\mathcal B_{1,L}\}}
+% w_{\tau m},
+% \]
+% whereas
+% \[
+% \lim_{v\to+\infty}\widehat F_\tau^{\max}(v)
+% =
+% \widehat w_{\tau,-\infty}
+% +
+% \sum_{\{m:\,
+% b_m<\inf\mathcal B_{1,L}\}}
+% w_{\tau m}
+% +
+% \sum_{m\in\mathcal I_\tau}w_{\tau m}.
+% \]
+
+% Subtracting the two limits therefore gives
+% \[
+% \lim_{v\to+\infty}\widehat F_\tau^{\max}(v)
+% -
+% \lim_{v\to-\infty}\widehat F_\tau^{\max}(v)
+% =
+% \sum_{m\in\mathcal I_\tau}w_{\tau m}
+% =
+% \int_{\mathbb R}\widehat f_\tau^{\max}(v)\,dv,
+% \]
+% which proves \eqref{eq:mass_accounting_max}.
+% \end{proof}
+
+
+
+\begin{proof}[Proof of Proposition~\ref{prop:g_C_Rplus1_gpv}]
+\textbf{Step 1: Smoothness and positivity of $G_\ell$.}
+For $b\in \mathcal B_1$,
+\[
+G_\ell(b)=\Pr(\beta_\ell(V_{\ell i})\le b)=F_\ell(\phi_\ell(b)).
+\]
+By Assumption~\ref{ass:A1}, $F_\ell$ is $C^{R+1}$ on a neighborhood of $\mathcal V_{\ell,1}$, and by Lemma~\ref{lem:beta_phi_smooth_gpv}, $\phi_\ell$ is $C^{R+1}$ on $\mathcal B_1$.
+Hence $G_\ell=F_\ell\circ\phi_\ell$ is $C^{R+1}$ on $\mathcal B_1$.
+Since $\mathcal V_{\ell,1}$ is compact interior,
+\[
+\inf_{b\in\mathcal B_1}G_\ell(b)
+=\min_{v\in\mathcal V_{\ell,1}}F_\ell(v)>0.
+\]
+
+\textbf{Step 2: Reverse hazard $u_\ell=g_\ell/G_\ell$ is $C^{R+1}$.}
+Define $s_\ell(b):=1/(\phi_\ell(b)-b)$ and stack Corollary~\ref{cor:lebrun}(ii) to obtain $M(n)u(b)=s(b)$, where $u_\ell(b):=\lambda_\ell(\phi_\ell(b))\phi_\ell'(b)$.
+By Lemma~\ref{lem:beta_phi_smooth_gpv}, $\phi_\ell\in C^{R+1}(\mathcal B_1)$, and by Corollary~\ref{cor:lebrun}(iii), $\phi_\ell(b)-b\ge c_\Delta>0$ on $\mathcal B_1$, hence each $s_\ell$ is $C^{R+1}$ with bounded derivatives on $\mathcal B_1$.
+Since $M(n)^{-1}$ is constant, $u(b)=M(n)^{-1}s(b)$ is $C^{R+1}$ with bounded derivatives on $\mathcal B_1$.
+Finally, note that $u_\ell=g_\ell/G_\ell$ because $g_\ell(b)=f_\ell(\phi_\ell(b))\phi_\ell'(b)$ and $G_\ell(b)=F_\ell(\phi_\ell(b))$, so $g_\ell/G_\ell=\lambda_\ell(\phi_\ell)\phi_\ell'=u_\ell$.
+
+\textbf{Step 3: $g_\ell$ is $C^{R+1}$ and bounded away from zero.}
+Since $g_\ell(b)=u_\ell(b)G_\ell(b)$ and both factors are $C^{R+1}$ on $\mathcal B_1$, it follows that $g_\ell\in C^{R+1}(\mathcal B_1)$ with bounded derivatives.
+Moreover, $u_\ell$ is continuous and strictly positive on $\mathcal B_1$ and $G_\ell$ is bounded away from $0$ on $\mathcal B_1$, so $\inf_{b\in \mathcal B_1} g_\ell(b)>0$.
+
+\textbf{Step 4: $G_\ell$ is $C^{R+2}$.}
+Since $G_\ell'=g_\ell$ and $g_\ell\in C^{R+1}$ on $\mathcal B_1$, we have $G_\ell\in C^{R+2}$ on $\mathcal B_1$.
+\end{proof}
+
+
+
+% =========================================================
+% Full detailed proof of Theorem \ref{thm:rate}
+% =========================================================
+\begin{proof}[Proof of Theorem~\ref{thm:rate}]
+\textbf{Outline.}
+After the preliminary localization argument in Step~0, the proof is
+split into ten steps.
+Step~1 studies the uniform convergence rate of $\widehat\gamma_\ell$,
+Step~2 the empirical CDF $\widehat H$,
+and Step~3 the reverse hazards $\widehat r_\ell$.
+Step~4 controls the inversion $\widehat\phi_\tau$,
+and Step~5 controls the product-limit estimator
+$\widehat G_\tau^{\max}$.
+Step~6 combines these first-step errors into an ``oracle'' bound for
+$\widehat f_\tau^{\max}$.
+Step~7 adds the smoothing bias and explicitly substitutes the
+first-step rates.
+Step~8 derives the bandwidth choices and the resulting rate for
+$\widehat f_\tau^{\max}$.
+Step~9 establishes the uniform rates for
+$\widehat F_\tau^{\max}$ and $\widehat F_\tau$.
+Step~10 combines the maximum-density and CDF bounds to show that
+$\widehat f_\tau$ satisfies the same uniform density-rate bound
+as $\widehat f_\tau^{\max}$.
+
+
+\medskip
+\textbf{Step 0 (Working on deterministic interior sets despite random
+trimming).}
+
+The inversion \eqref{eq:phihat_winneronly} is evaluated only on the
+random trimmed set
+\[
+\mathcal B_{\mathrm{trim}}^{\mathrm{win}}
+=
+\bigl[
+B_{\min}+\rho_r h_r/2,\,
+B_{\max}-\rho_r h_r/2
+\bigr],
+\qquad
+B_{\min}:=\min_{1\le l\le L}B_l,
+\quad
+B_{\max}:=\max_{1\le l\le L}B_l.
+\]
+For the asymptotic analysis, write
+\[
+\mathcal B_j
+=
+[\underline b_j,\overline b_j],
+\qquad
+j\in\{0,1\},
+\]
+where
+\[
+\mathcal B_0
+\Subset
+\mathcal B_1
+\Subset
+(\underline b,\bar b).
+\]
+The bid-side bounds are established on $\mathcal B_1$, while the final
+rates are evaluated on
+\[
+\mathcal V_{\tau,0}
+=
+\phi_\tau(\mathcal B_0)
+\Subset
+\mathcal V_{\tau,1}
+=
+\phi_\tau(\mathcal B_1).
+\]
+Recall that the retained bid region is
+\[
+\mathcal B_{1,L}
+=
+\mathcal B_{\mathrm{trim}}^{\mathrm{win}}
+\cap
+\mathcal B_1.
+\]
+
+Let
+\[
+\delta_-:=\underline b_1-\underline b>0,
+\qquad
+\delta_+:=\bar b-\overline b_1>0.
+\]
+Since $B_{\min}\to\underline b$, $B_{\max}\to\bar b$, and $h_r\to0$,
+\[
+B_{\min}+\rho_r h_r/2
+\le
+\underline b+\delta_-/2
+\le
+\underline b_1,
+\]
+and
+\[
+B_{\max}-\rho_r h_r/2
+\ge
+\bar b-\delta_+/2
+\ge
+\overline b_1
+\]
+with probability approaching one. Consequently,
+\[
+\Pr\!\left(
+\mathcal B_1
+\subseteq
+\mathcal B_{\mathrm{trim}}^{\mathrm{win}}
+\right)
+\to1.
+\]
+Thus
+\[
+\mathcal B_{1,L}
+=
+\mathcal B_1
+\]
+with probability approaching one, and all bid-side bounds below may be
+established uniformly on $\mathcal B_1$.
+
+
+\medskip
+\textbf{Step 1: $\sup_{b\in\mathcal B_1}\big|\widehat\gamma_\ell(b)-\gamma_\ell(b)\big|$.}
+For $b\in\mathcal B_1$,
+\[
+\widehat\gamma_\ell(b)=\frac{1}{L h_r}\sum_{l=1}^L \mathbf 1\{J_l=\ell\}\,
+K_r\!\Big(\frac{b-B_l}{h_r}\Big).
+\]
+Decompose
+\begin{equation}\label{eq:step1_gamma_decomp}
+\sup_{b\in\mathcal B_1}\big|\widehat\gamma_\ell(b)-\gamma_\ell(b)\big|
+\le
+\sup_{b\in\mathcal B_1}\big|\widehat\gamma_\ell(b)-\mathbb E[\widehat\gamma_\ell(b)]\big|
++
+\sup_{b\in\mathcal B_1}\big|\mathbb E[\widehat\gamma_\ell(b)]-\gamma_\ell(b)\big|.
+\end{equation}
+
+\emph{Bias term.}
+\[
+\mathbb E[\widehat\gamma_\ell(b)]
+=\frac{1}{h_r}\int K_r\!\Big(\frac{b-u}{h_r}\Big)\gamma_\ell(u)\,du
+=\int K_r(z)\,\gamma_\ell(b-h_r z)\,dz.
+\]
+Since $\gamma_\ell$ is $C^{R+1}$ with bounded derivatives on a neighborhood of $\mathcal B_1$ (Corollary~\ref{cor:inherit_H_Gamma_gamma_r_gpv}) and $K_r$ is of order $R+1$,
+a Taylor expansion and the moment restrictions yield
+\begin{equation}\label{eq:step1_bias_rate}
+\sup_{b\in\mathcal B_1}\big|\mathbb E[\widehat\gamma_\ell(b)]-\gamma_\ell(b)\big|
+=O\!\big(h_r^{R+1}\big).
+\end{equation}
+
+\emph{Stochastic term.}
+Apply \citet[Thm.~2]{hansen2008uniform} to the kernel average
+\[
+C_L(b):=\frac{1}{L h_r}\sum_{l=1}^L Y_l\,K_r\!\Big(\frac{b-X_l}{h_r}\Big),
+\qquad
+Y_l:=\mathbf 1\{J_l=\ell\},\ \ X_l:=B_l,
+\]
+so that $C_L(b)=\widehat\gamma_\ell(b)$.
+The data are i.i.d.\ across auctions by the model, $Y_l$ is bounded, $X_l$ admits a continuous bounded density on $\mathcal B_1$ by Corollary~\ref{cor:inherit_H_Gamma_gamma_r_gpv} (since $H\in C^{R+2}$ on $\mathcal B_1$),
+and $K_r$ is bounded/compactly supported/Lipschitz by Assumption~\ref{ass:A2}.
+By Assumption~\ref{ass:A3}, $\log L/(L h_r)\to 0$. Hence
+\begin{equation}\label{eq:step1_stoch_rate}
+\sup_{b\in\mathcal B_1}\big|\widehat\gamma_\ell(b)-\mathbb E[\widehat\gamma_\ell(b)]\big|
+=
+O_p\!\Big(\sqrt{\frac{\log L}{L h_r}}\Big).
+\end{equation}
+
+Combining \eqref{eq:step1_gamma_decomp}, \eqref{eq:step1_bias_rate}, and \eqref{eq:step1_stoch_rate} gives
+\begin{equation}\label{eq:step1_gamma_rate}
+\sup_{b\in\mathcal B_1}\big|\widehat\gamma_\ell(b)-\gamma_\ell(b)\big|
+=
+O_p\!\Big(h_r^{R+1}+\sqrt{\frac{\log L}{L h_r}}\Big)
+=:\Delta_{\gamma,L}.
+\end{equation}
+
+
+\medskip
+\textbf{Step 2:
+$\sup_{b\in\mathcal B_1}
+\big|\widehat H(b)-H(b)\big|$.}
+
+Recall
+$\widehat H(b)=\frac1L\sum_{l=1}^L\mathbf 1\{B_l\le b\}$
+and $H(b)=\Pr(B\le b)$.
+By the Dvoretzky--Kiefer--Wolfowitz inequality, taking
+$\varepsilon_L=\sqrt{c\log L/L}$ yields
+\begin{equation}\label{eq:step2_rate_H}
+\sup_{b\in\mathcal B_1}
+\big|\widehat H(b)-H(b)\big|
+=
+O_p\!\Big(\sqrt{\tfrac{\log L}{L}}\Big)
+=:
+\Delta_{H,L}.
+\end{equation}
+
+\medskip
+\textbf{Step 3:
+$\sup_{b\in\mathcal B_1}
+\big|\widehat r_\ell(b)-r_\ell(b)\big|$.}
+
+Recall
+$\widehat r_\ell(b)=\widehat\gamma_\ell(b)/\widehat H(b)$
+and
+$r_\ell(b)=\gamma_\ell(b)/H(b)$.
+
+\smallskip
+\noindent\emph{Why $H$ is bounded away from zero on $\mathcal B_1$.}
+Since $\underline b_1>\underline b$, we have
+$H(\underline b_1)>0$. Monotonicity of the CDF $H$ then gives
+\begin{equation}\label{eq:step3_H_lb}
+\inf_{b\in\mathcal B_1}H(b)
+=
+H(\underline b_1)
+=:c_H>0.
+\end{equation}
+
+Define the event
+\[
+E_L
+:=
+\left\{
+\sup_{b\in\mathcal B_1}
+\big|\widehat H(b)-H(b)\big|
+\le
+\frac{c_H}{2}
+\right\},
+\]
+so $\Pr(E_L)\to1$ by \eqref{eq:step2_rate_H}. On $E_L$, for all
+$b\in\mathcal B_1$,
+\begin{equation}\label{eq:step3_hatH_lb}
+\widehat H(b)
+\ge
+\frac{c_H}{2}.
+\end{equation}
+
+Write
+\begin{equation}\label{eq:step3_decomp}
+\widehat r_\ell(b)-r_\ell(b)
+=
+\frac{\widehat\gamma_\ell(b)-\gamma_\ell(b)}{\widehat H(b)}
++
+\gamma_\ell(b)
+\left(
+\frac{1}{\widehat H(b)}-\frac{1}{H(b)}
+\right).
+\end{equation}
+On $E_L$, using
+\eqref{eq:step3_hatH_lb}--\eqref{eq:step3_H_lb} and boundedness of
+$\gamma_\ell$ on $\mathcal B_1$,
+\[
+\sup_{b\in\mathcal B_1}
+\big|\widehat r_\ell(b)-r_\ell(b)\big|
+=
+O_p\!\Big(
+\Delta_{\gamma,L}+\Delta_{H,L}
+\Big).
+\]
+Since $h_r\to0$ implies
+\[
+\Delta_{H,L}
+=
+O_p\!\left(\sqrt{\frac{\log L}{L}}\right)
+=
+o_p\!\left(\sqrt{\frac{\log L}{Lh_r}}\right),
+\]
+we obtain
+\begin{equation}\label{eq:step3_rate_r}
+\sup_{b\in\mathcal B_1}
+\big|\widehat r_\ell(b)-r_\ell(b)\big|
+=
+O_p\!\Big(
+h_r^{R+1}
++
+\sqrt{\tfrac{\log L}{Lh_r}}
+\Big).
+\end{equation}
+
+\medskip
+\textbf{Step 4: $\sup_{b\in\mathcal B_1}\big|\widehat\phi_\tau(b)-\phi_\tau(b)\big|$.}
+Define
+\[
+D_\tau(b):=\frac{n_\tau-1}{n_\tau}\,r_\tau(b)+\sum_{\ell\neq \tau} r_\ell(b),
+\qquad
+\widehat D_\tau(b):=\frac{n_\tau-1}{n_\tau}\,\widehat r_\tau(b)+\sum_{\ell\neq \tau}\widehat r_\ell(b),
+\]
+so that $\phi_\tau(b)=b+1/D_\tau(b)$ and $\widehat\phi_\tau(b)=b+1/\widehat D_\tau(b)$.
+By Step~3, $\sup_{b\in\mathcal B_1}|\widehat D_\tau(b)-D_\tau(b)|\to_p 0$, and $D_\tau$ is continuous and strictly positive on $\mathcal B_1$, hence w.p.a.1 $\widehat D_\tau$ is bounded away from zero on $\mathcal B_1$.
+Therefore $x\mapsto 1/x$ is Lipschitz on the relevant range and
+\begin{equation}\label{eq:step4_phi_rate}
+\Delta_{\phi,L}:=\sup_{b\in\mathcal B_1}\big|\widehat\phi_\tau(b)-\phi_\tau(b)\big|
+=
+O_p\!\Big(h_r^{R+1}+\sqrt{\tfrac{\log L}{L h_r}}\Big).
+\end{equation}
+
+
+\medskip
+\textbf{Step 5:
+$\sup_{b\in\mathcal B_1}
+\big|\widehat G_\tau^{\max}(b)-G_\tau^{\max}(b)\big|$.}
+
+$\widehat G_\tau^{\max}$ is the reverse-time product-limit estimator
+\eqref{eq:Ghat_nodes_step3}. To see that the standard product-limit
+bound applies, let
+\[
+T_\tau:=B_\tau^{\max},
+\qquad
+C_\tau:=\max_{k\neq\tau}B_k^{\max}.
+\]
+Under IPV, $T_\tau$ and $C_\tau$ are independent, while the observed
+transaction price and winner indicator satisfy
+\[
+B=\max\{T_\tau,C_\tau\},
+\qquad
+\mathbf 1\{J=\tau\}
+=
+\mathbf 1\{T_\tau\ge C_\tau\}.
+\]
+After changing signs, this is an ordinary independent right-censoring
+problem. Since $H$ is bounded away from zero on $\mathcal B_1$, applying
+\citet[Theorem~2]{bitouze1999dkw} gives
+\begin{equation}\label{eq:step5_rate_G}
+\Delta_{G,L}
+:=
+\sup_{b\in\mathcal B_1}
+\big|\widehat G_\tau^{\max}(b)-G_\tau^{\max}(b)\big|
+=
+O_p\!\Big(\sqrt{\tfrac{\log L}{L}}\Big).
+\end{equation}
+
+\medskip
+\textbf{Step 6: Oracle term for $\widehat f_\tau^{\max}$.}
+
+Let
+\[
+\mathcal V_{\tau,0}
+:=
+\phi_\tau(\mathcal B_0)
+\Subset
+\mathcal V_{\tau,1}
+:=
+\phi_\tau(\mathcal B_1).
+\]
+By Step~0, w.p.a.1 we have
+$\mathcal B_{1,L}=\mathcal B_1$, hence the implemented estimator
+\eqref{eq:fhat_max_def} can be analyzed as
+\[
+\widehat f_\tau^{\max}(v)
+=
+\int_{\mathcal B_1}
+\frac{1}{h_f}
+K_f\!\left(
+\frac{v-\widehat\phi_\tau(b)}{h_f}
+\right)
+\,d\widehat G_\tau^{\max}(b),
+\qquad
+v\in\mathcal V_{\tau,0}.
+\]
+Define the infeasible smoothed target
+\[
+f_{\tau,h_f}^{\max}(v)
+:=
+\int_{\mathcal B_1}
+\frac{1}{h_f}
+K_f\!\left(
+\frac{v-\phi_\tau(b)}{h_f}
+\right)
+\,dG_\tau^{\max}(b),
+\]
+and the intermediate estimator using the true inversion map
+\[
+\widehat f_{\tau,G}^{\max}(v)
+:=
+\int_{\mathcal B_1}
+\frac{1}{h_f}
+K_f\!\left(
+\frac{v-\phi_\tau(b)}{h_f}
+\right)
+\,d\widehat G_\tau^{\max}(b).
+\]
+Then
+\begin{align}
+\sup_{v\in\mathcal V_{\tau,0}}
+\big|
+\widehat f_\tau^{\max}(v)-f_{\tau,h_f}^{\max}(v)
+\big|
+&\le
+\underbrace{
+\sup_{v\in\mathcal V_{\tau,0}}
+\big|
+\widehat f_\tau^{\max}(v)-\widehat f_{\tau,G}^{\max}(v)
+\big|
+}_{=:A_L}
+\notag\\
+&\quad+
+\underbrace{
+\sup_{v\in\mathcal V_{\tau,0}}
+\big|
+\widehat f_{\tau,G}^{\max}(v)-f_{\tau,h_f}^{\max}(v)
+\big|
+}_{=:B_L}.
+\label{eq:step6_decomp_AB}
+\end{align}
+
+\medskip
+\noindent\emph{Bound for $B_L$ (error from
+$\widehat G_\tau^{\max}$).}
+For $v\in\mathcal V_{\tau,0}$,
+\[
+\widehat f_{\tau,G}^{\max}(v)-f_{\tau,h_f}^{\max}(v)
+=
+\int_{\mathcal B_1}
+g_v(b)\,
+d\big(
+\widehat G_\tau^{\max}-G_\tau^{\max}
+\big)(b),
+\qquad
+g_v(b)
+:=
+\frac{1}{h_f}
+K_f\!\left(
+\frac{v-\phi_\tau(b)}{h_f}
+\right).
+\]
+Because
+$\mathcal V_{\tau,0}\Subset\mathcal V_{\tau,1}$ and $K_f$ has compact
+support, $g_v$ vanishes at the endpoints of $\mathcal B_1$, uniformly
+in $v\in\mathcal V_{\tau,0}$, for all sufficiently small $h_f$.
+Hence integration by parts for functions of bounded variation gives
+\[
+\left|
+\int_{\mathcal B_1}
+g_v(b)\,
+d\big(
+\widehat G_\tau^{\max}-G_\tau^{\max}
+\big)(b)
+\right|
+\le
+\|g_v\|_{\mathrm{TV}(\mathcal B_1)}
+\Delta_{G,L}.
+\]
+Since $K_f$ is Lipschitz and compactly supported and $\phi_\tau$ is
+strictly increasing on $\mathcal B_1$,
+\begin{equation}\label{eq:step6_TV_bound}
+\sup_{v\in\mathcal V_{\tau,0}}
+\|g_v\|_{\mathrm{TV}(\mathcal B_1)}
+=
+O\!\left(\frac{1}{h_f}\right).
+\end{equation}
+Therefore,
+\begin{equation}\label{eq:step6_B_rate}
+B_L
+=
+O_p\!\left(
+\frac{\Delta_{G,L}}{h_f}
+\right).
+\end{equation}
+
+\medskip
+\noindent\emph{Bound for $A_L$ (error from
+$\widehat\phi_\tau$).}
+For $v\in\mathcal V_{\tau,0}$, define
+\[
+\widehat g_v(b)
+:=
+\frac{1}{h_f}
+K_f\!\left(
+\frac{v-\widehat\phi_\tau(b)}{h_f}
+\right),
+\qquad
+g_v(b)
+:=
+\frac{1}{h_f}
+K_f\!\left(
+\frac{v-\phi_\tau(b)}{h_f}
+\right),
+\]
+so that
+\[
+\widehat f_\tau^{\max}(v)-\widehat f_{\tau,G}^{\max}(v)
+=
+\int_{\mathcal B_1}
+\big(
+\widehat g_v(b)-g_v(b)
+\big)
+\,d\widehat G_\tau^{\max}(b).
+\]
+Let $L_{K_f}$ denote a Lipschitz constant for $K_f$. Then
+\begin{equation}\label{eq:step6A_sup_gdiff}
+\sup_{v\in\mathcal V_{\tau,0}}
+\sup_{b\in\mathcal B_1}
+\big|
+\widehat g_v(b)-g_v(b)
+\big|
+\le
+\frac{L_{K_f}}{h_f^2}
+\Delta_{\phi,L}.
+\end{equation}
+
+Choose $c_{K_f}<\infty$ such that
+\[
+\operatorname{supp}(K_f)
+\subseteq
+[-c_{K_f},c_{K_f}],
+\]
+and let
+\[
+A_v
+:=
+\left\{
+b\in\mathcal B_1:
+|v-\phi_\tau(b)|
+\le
+c_{K_f}h_f
+\right\}
+\cup
+\left\{
+b\in\mathcal B_1:
+|v-\widehat\phi_\tau(b)|
+\le
+c_{K_f}h_f
+\right\}.
+\]
+Then
+\[
+\begin{aligned}
+&
+\left|
+\int_{\mathcal B_1}
+\big(
+\widehat g_v(b)-g_v(b)
+\big)
+\,d\widehat G_\tau^{\max}(b)
+\right|
+\\
+&\qquad=
+\left|
+\int_{A_v}
+\big(
+\widehat g_v(b)-g_v(b)
+\big)
+\,d\widehat G_\tau^{\max}(b)
+\right|
+\\
+&\qquad\le
+\sup_{b\in\mathcal B_1}
+\big|
+\widehat g_v(b)-g_v(b)
+\big|
+\widehat G_\tau^{\max}(A_v).
+\end{aligned}
+\]
+Thus,
+\begin{equation}\label{eq:step6A_reduce}
+A_L
+\le
+\frac{L_{K_f}\Delta_{\phi,L}}{h_f^2}
+\sup_{v\in\mathcal V_{\tau,0}}
+\widehat G_\tau^{\max}(A_v).
+\end{equation}
+Since
+\[
+\|
+\widehat\phi_\tau-\phi_\tau
+\|_{\infty,\mathcal B_1}
+\le
+\Delta_{\phi,L},
+\]
+we have
+\[
+A_v
+\subseteq
+\left\{
+b\in\mathcal B_1:
+|v-\phi_\tau(b)|
+\le
+c_{K_f}h_f+\Delta_{\phi,L}
+\right\}.
+\]
+The buffer
+$\mathcal V_{\tau,0}\Subset\mathcal V_{\tau,1}$ ensures that this
+containing interval lies in $\mathcal B_1$ with probability
+approaching one. The lower bound on $\phi_\tau'$, boundedness of
+$g_\tau^{\max}$, and Step~5 therefore imply
+\[
+\sup_{v\in\mathcal V_{\tau,0}}
+\widehat G_\tau^{\max}(A_v)
+=
+O_p\!\left(
+h_f+\Delta_{\phi,L}+\Delta_{G,L}
+\right).
+\]
+Consequently,
+\begin{equation}\label{eq:step6_AT_rate}
+A_L
+=
+O_p\!\Bigg(
+\frac{\Delta_{\phi,L}}{h_f}
++
+\frac{\Delta_{\phi,L}^2}{h_f^2}
++
+\frac{\Delta_{\phi,L}\Delta_{G,L}}{h_f^2}
+\Bigg).
+\end{equation}
+
+Combining
+\eqref{eq:step6_B_rate},
+\eqref{eq:step6_AT_rate}, and
+\eqref{eq:step6_decomp_AB} gives
+\begin{equation}\label{eq:step6_oracle_rate}
+\sup_{v\in\mathcal V_{\tau,0}}
+\big|
+\widehat f_\tau^{\max}(v)-f_{\tau,h_f}^{\max}(v)
+\big|
+=
+O_p\!\Bigg(
+\frac{\Delta_{G,L}}{h_f}
++
+\frac{\Delta_{\phi,L}}{h_f}
++
+\frac{\Delta_{\phi,L}^2}{h_f^2}
++
+\frac{\Delta_{\phi,L}\Delta_{G,L}}{h_f^2}
+\Bigg).
+\end{equation}
+
+\medskip
+\textbf{Step 7: Smoothing bias and total rate for
+$\widehat f_\tau^{\max}$ (including substitution).}
+
+Since $\phi_\tau$ is strictly increasing and
+\[
+G_\tau^{\max}(b)
+=
+F_\tau^{\max}(\phi_\tau(b)),
+\qquad
+F_\tau^{\max}(v)
+=
+F_\tau(v)^{n_\tau},
+\]
+the change of variables $w=\phi_\tau(b)$ gives
+\[
+f_{\tau,h_f}^{\max}(v)
+=
+\int_{\mathcal V_{\tau,1}}
+\frac{1}{h_f}
+K_f\!\left(
+\frac{v-w}{h_f}
+\right)
+f_\tau^{\max}(w)\,dw.
+\]
+Because
+$\mathcal V_{\tau,0}\Subset\mathcal V_{\tau,1}$ and $K_f$ has compact
+support, for all sufficiently small $h_f$ and uniformly in
+$v\in\mathcal V_{\tau,0}$ this equals
+\[
+f_{\tau,h_f}^{\max}(v)
+=
+\int
+K_f(z)
+f_\tau^{\max}(v-h_fz)\,dz.
+\]
+Because $f_\tau^{\max}$ admits $R$ continuous bounded derivatives on a
+neighborhood of $\mathcal V_{\tau,0}$ and $K_f$ is of order $R$,
+\begin{equation}\label{eq:step7_bias_rate}
+\sup_{v\in\mathcal V_{\tau,0}}
+\big|
+f_{\tau,h_f}^{\max}(v)-f_\tau^{\max}(v)
+\big|
+=
+O\!\left(h_f^R\right).
+\end{equation}
+By the triangle inequality and \eqref{eq:step6_oracle_rate},
+\[
+\sup_{v\in\mathcal V_{\tau,0}}
+\big|
+\widehat f_\tau^{\max}(v)-f_\tau^{\max}(v)
+\big|
+=
+O_p\!\Bigg(
+h_f^R
++
+\frac{\Delta_{G,L}}{h_f}
++
+\frac{\Delta_{\phi,L}}{h_f}
++
+\frac{\Delta_{\phi,L}^2}{h_f^2}
++
+\frac{\Delta_{\phi,L}\Delta_{G,L}}{h_f^2}
+\Bigg).
+\]
+Now substitute the first-step rates from Step~4 and Step~5:
+\[
+\Delta_{\phi,L}
+=
+O_p\!\Bigg(
+h_r^{R+1}
++
+\sqrt{\frac{\log L}{Lh_r}}
+\Bigg),
+\qquad
+\Delta_{G,L}
+=
+O_p\!\left(
+\sqrt{\frac{\log L}{L}}
+\right).
+\]
+This establishes the uniform rate bound for the maximum-value
+density estimator $\widehat f_\tau^{\max}$.
+\medskip
+\textbf{Step 8: Bandwidth choice.}
+
+From Step~7, after substituting the Step~4--5 rates,
+\begin{align}
+\sup_{v\in\mathcal V_{\tau,0}}
+\bigl|
+\widehat f_\tau^{\max}(v)-f_\tau^{\max}(v)
+\bigr|
+=
+O_p\!\Bigg(&
+h_f^R
++
+\frac{h_r^{R+1}}{h_f}
++
+\frac{1}{h_f}
+\sqrt{\frac{\log L}{Lh_r}}
++
+\frac{1}{h_f}
+\sqrt{\frac{\log L}{L}}
+\notag\\
+&\quad+
+\frac{1}{h_f^2}
+\left(
+h_r^{R+1}
++
+\sqrt{\frac{\log L}{Lh_r}}
+\right)^2
+\notag\\
+&\quad+
+\frac{1}{h_f^2}
+\sqrt{\frac{\log L}{L}}
+\left(
+h_r^{R+1}
++
+\sqrt{\frac{\log L}{Lh_r}}
+\right)
+\Bigg).
+\label{eq:step8_full}
+\end{align}
+
+\emph{Dominated terms.}
+Since $h_r\to0$,
+\[
+\sqrt{\frac{\log L}{L}}
+=
+o\!\left(
+\sqrt{\frac{\log L}{Lh_r}}
+\right),
+\]
+so the fourth term is dominated by the third. For bandwidth sequences
+satisfying
+\[
+\frac{1}{h_f}
+\left(
+h_r^{R+1}
++
+\sqrt{\frac{\log L}{Lh_r}}
+\right)
+=
+o(1),
+\]
+which includes the choice obtained below,
+\[
+\frac{1}{h_f^2}
+\left(
+h_r^{R+1}
++
+\sqrt{\frac{\log L}{Lh_r}}
+\right)^2
+=
+o\!\left[
+\frac{1}{h_f}
+\left(
+h_r^{R+1}
++
+\sqrt{\frac{\log L}{Lh_r}}
+\right)
+\right].
+\]
+Moreover,
+\[
+\frac{
+\sqrt{\log L/L}
+}{
+h_r^{R+1}
++
+\sqrt{\log L/(Lh_r)}
+}
+\le
+\sqrt{h_r}
+\to0.
+\]
+It follows that
+\[
+\frac{1}{h_f}
+\sqrt{\frac{\log L}{L}}
+=
+o(1)
+\]
+and hence
+\[
+\frac{1}{h_f^2}
+\sqrt{\frac{\log L}{L}}
+\left(
+h_r^{R+1}
++
+\sqrt{\frac{\log L}{Lh_r}}
+\right)
+=
+o\!\left[
+\frac{1}{h_f}
+\left(
+h_r^{R+1}
++
+\sqrt{\frac{\log L}{Lh_r}}
+\right)
+\right].
+\]
+Hence bandwidth choice is governed by
+\[
+h_f^R
++
+\frac{h_r^{R+1}}{h_f}
++
+\frac{1}{h_f}
+\sqrt{\frac{\log L}{Lh_r}}.
+\]
+
+\emph{Optimizing the upper bound.}
+Let
+\[
+a_L:=\frac{\log L}{L},
+\qquad
+h_r\asymp a_L^\alpha,
+\qquad
+h_f\asymp a_L^\beta.
+\]
+Then the three terms scale as
+\[
+a_L^{\beta R},
+\qquad
+a_L^{\alpha(R+1)-\beta},
+\qquad
+a_L^{\frac12-\beta-\frac{\alpha}{2}}.
+\]
+Equalizing exponents gives
+\[
+\alpha
+=
+\beta
+=
+\frac{1}{2R+3}.
+\]
+Hence
+\[
+h_r
+\asymp
+h_f
+\asymp
+\left(
+\frac{\log L}{L}
+\right)^{\frac{1}{2R+3}},
+\qquad
+\sup_{v\in\mathcal V_{\tau,0}}
+\bigl|
+\widehat f_\tau^{\max}(v)-f_\tau^{\max}(v)
+\bigr|
+=
+O_p\!\left[
+\left(
+\frac{\log L}{L}
+\right)^{\frac{R}{2R+3}}
+\right].
+\]
+
+\medskip
+\medskip
+\textbf{Step 9: Uniform rates for
+$\widehat F_\tau^{\max}$ and $\widehat F_\tau$.}
+
+By Step~0, it suffices to work on the event
+\[
+\mathcal B_{1,L}
+=
+\mathcal B_1,
+\]
+whose probability approaches one. On this event, let
+$\phi_\tau^e$ denote the extended-real version of the true inversion
+map obtained by mapping nodes below $\mathcal B_1$ to $-\infty$, nodes
+in $\mathcal B_1$ through $\phi_\tau$, and nodes above
+$\mathcal B_1$ to $+\infty$. Define
+$\widehat\phi_\tau^{\,e}$ analogously using
+$\widehat\phi_\tau$ on $\mathcal B_1$, and let
+\[
+\widetilde F_\tau^{\max}(v)
+:=
+\widehat w_{\tau,-\infty}
++
+\sum_{m=1}^M
+\Delta\widehat G_\tau^{\max}(b_m)\,
+\mathbf 1\!\left\{
+\phi_\tau^e(b_m)\le v
+\right\}.
+\]
+This intermediate estimator uses the estimated product-limit weights
+but the true inversion map.
+
+Using the right-continuous step extension
+\[
+\widehat G_\tau^{\max}(b)
+=
+\widehat w_{\tau,-\infty}
++
+\sum_{m=1}^M
+\Delta\widehat G_\tau^{\max}(b_m)
+\mathbf 1\{b_m\le b\},
+\]
+monotonicity of $\phi_\tau$ gives, for
+$v\in\mathcal V_{\tau,0}$,
+\[
+\widetilde F_\tau^{\max}(v)
+=
+\widehat G_\tau^{\max}
+\bigl(
+\beta_\tau(v)
+\bigr).
+\]
+Indeed,
+$\beta_\tau(v)\in\mathcal B_0\Subset\mathcal B_1$; nodes below
+$\mathcal B_1$ enter both sides, nodes above $\mathcal B_1$ enter
+neither side, and for nodes in $\mathcal B_1$,
+\[
+\phi_\tau(b_m)\le v
+\quad\Longleftrightarrow\quad
+b_m\le\beta_\tau(v).
+\]
+Since
+\[
+F_\tau^{\max}(v)
+=
+G_\tau^{\max}
+\bigl(
+\beta_\tau(v)
+\bigr),
+\]
+Step~5 implies
+\begin{equation}\label{eq:step9_oracle_CDF}
+\sup_{v\in\mathcal V_{\tau,0}}
+\left|
+\widetilde F_\tau^{\max}(v)-F_\tau^{\max}(v)
+\right|
+\le
+\Delta_{G,L}.
+\end{equation}
+
+It remains to control the effect of replacing $\phi_\tau$ by
+$\widehat\phi_\tau$. Outside $\mathcal B_1$, the two extended maps
+coincide. If their indicators differ at a retained node
+$b_m\in\mathcal B_1$, then
+\[
+\left|
+\phi_\tau(b_m)-v
+\right|
+\le
+\Delta_{\phi,L}.
+\]
+Consequently,
+\[
+\begin{aligned}
+\left|
+\widehat F_\tau^{\max}(v)
+-
+\widetilde F_\tau^{\max}(v)
+\right|
+&\le
+\sum_{m=1}^M
+\Delta\widehat G_\tau^{\max}(b_m)
+\mathbf 1\!\left\{
+b_m\in\mathcal B_1
+\right\}
+\mathbf 1\!\left\{
+\left|\phi_\tau(b_m)-v\right|
+\le
+\Delta_{\phi,L}
+\right\}.
+\end{aligned}
+\]
+Because $\phi_\tau'$ is bounded away from zero on $\mathcal B_1$, the
+set
+\[
+\left\{
+b\in\mathcal B_1:
+\left|\phi_\tau(b)-v\right|
+\le
+\Delta_{\phi,L}
+\right\}
+\]
+is an interval of length $O_p(\Delta_{\phi,L})$, uniformly over
+$v\in\mathcal V_{\tau,0}$. Since $g_\tau^{\max}$ is bounded on
+$\mathcal B_1$, its population probability is
+$O_p(\Delta_{\phi,L})$. Step~5 implies that replacing this population
+probability by its product-limit estimate introduces at most
+$2\Delta_{G,L}$. Therefore,
+\[
+\sup_{v\in\mathcal V_{\tau,0}}
+\left|
+\widehat F_\tau^{\max}(v)
+-
+\widetilde F_\tau^{\max}(v)
+\right|
+=
+O_p\!\left(
+\Delta_{\phi,L}+\Delta_{G,L}
+\right).
+\]
+Combining this result with \eqref{eq:step9_oracle_CDF} gives
+\begin{equation}\label{eq:step9_rate_Fmax}
+\sup_{v\in\mathcal V_{\tau,0}}
+\left|
+\widehat F_\tau^{\max}(v)-F_\tau^{\max}(v)
+\right|
+=
+O_p\!\left(
+\Delta_{\phi,L}+\Delta_{G,L}
+\right).
+\end{equation}
+Substituting the rates from Steps~4 and 5 yields
+\[
+\sup_{v\in\mathcal V_{\tau,0}}
+\left|
+\widehat F_\tau^{\max}(v)-F_\tau^{\max}(v)
+\right|
+=
+O_p\!\left(
+h_r^{R+1}
++
+\sqrt{\frac{\log L}{Lh_r}}
++
+\sqrt{\frac{\log L}{L}}
+\right),
+\]
+establishing the asserted rate for the maximum-value CDF.
+
+Under \eqref{eq:opt_bandwidths_thm}, this rate becomes
+\[
+O_p\!\left[
+\left(
+\frac{\log L}{L}
+\right)^{\frac{R+1}{2R+3}}
+\right],
+\]
+which is no larger than the density rate
+\[
+\left(
+\frac{\log L}{L}
+\right)^{\frac{R}{2R+3}}.
+\]
+
+To obtain the individual CDF rate, recall that
+\[
+F_\tau=(F_\tau^{\max})^{1/n_\tau},
+\qquad
+\widehat F_\tau=(\widehat F_\tau^{\max})^{1/n_\tau}.
+\]
+Since $\mathcal V_{\tau,0}$ is compact interior,
+\[
+c_{\tau,0}:=
+\inf_{v\in\mathcal V_{\tau,0}}F_\tau^{\max}(v)>0.
+\]
+Uniform consistency in \eqref{eq:step9_rate_Fmax} implies that
+$\widehat F_\tau^{\max}\ge c_{\tau,0}/2$ throughout
+$\mathcal V_{\tau,0}$ with probability approaching one.
+On this event, the derivative of $x\mapsto x^{1/n_\tau}$
+is bounded by the constant
+\[
+C_{\tau,0}:=
+\frac{1}{n_\tau}
+\left(\frac{c_{\tau,0}}{2}\right)^{1/n_\tau-1}<\infty.
+\]
+The mean value theorem and the maximum-value CDF rate established
+above therefore give
+\begin{equation}\label{eq:step9_rate_F_individual}
+\begin{aligned}
+\sup_{v\in\mathcal V_{\tau,0}}
+\bigl|\widehat F_\tau(v)-F_\tau(v)\bigr|
+&\le
+C_{\tau,0}
+\sup_{v\in\mathcal V_{\tau,0}}
+\bigl|\widehat F_\tau^{\max}(v)-F_\tau^{\max}(v)\bigr|
+\\
+&=
+O_p\!\left(
+h_r^{R+1}
++\sqrt{\frac{\log L}{Lh_r}}
++\sqrt{\frac{\log L}{L}}
+\right).
+\end{aligned}
+\end{equation}
+Because $C_{\tau,0}$ is independent of $L$, the root transformation
+preserves the uniform rate bound. This proves
+\eqref{eq:rate_Fmax_hr} for $\widehat F_\tau$.
+Under \eqref{eq:opt_bandwidths_thm}, the rate becomes
+\[
+O_p\!\left(
+\left(\frac{\log L}{L}\right)^{\frac{R+1}{2R+3}}
+\right).
+\]
+
+\medskip
+\textbf{Step 10: From maxima back to primitives.}
+
+Let
+\[
+a_\tau:=\frac{1}{n_\tau}-1.
+\]
+The population identity and its plug-in analogue are
+\[
+f_\tau(v)
+=
+\frac{1}{n_\tau}
+f_\tau^{\max}(v)
+\bigl(F_\tau^{\max}(v)\bigr)^{a_\tau},
+\qquad
+\widehat f_\tau(v)
+=
+\frac{1}{n_\tau}
+\widehat f_\tau^{\max}(v)
+\bigl(\widehat F_\tau^{\max}(v)\bigr)^{a_\tau}.
+\]
+
+Because $\mathcal V_{\tau,0}$ is compact interior,
+$F_\tau^{\max}$ is bounded away from zero on
+$\mathcal V_{\tau,0}$. By \eqref{eq:step9_rate_Fmax},
+$\widehat F_\tau^{\max}$ is also bounded away from zero on this set
+with probability approaching one. Hence
+$x\mapsto x^{a_\tau}$ is Lipschitz on the relevant range.
+
+Adding and subtracting
+\[
+\frac{1}{n_\tau}
+f_\tau^{\max}(v)
+\bigl(\widehat F_\tau^{\max}(v)\bigr)^{a_\tau}
+\]
+and using boundedness of $f_\tau^{\max}$ gives
+\[
+\begin{aligned}
+\sup_{v\in\mathcal V_{\tau,0}}
+\left|
+\widehat f_\tau(v)-f_\tau(v)
+\right|
+\le C\Bigg(
+&
+\sup_{v\in\mathcal V_{\tau,0}}
+\left|
+\widehat f_\tau^{\max}(v)-f_\tau^{\max}(v)
+\right|\\
+&+
+\sup_{v\in\mathcal V_{\tau,0}}
+\left|
+\widehat F_\tau^{\max}(v)-F_\tau^{\max}(v)
+\right|
+\Bigg).
+\end{aligned}
+\]
+The CDF rate established in Step~9 is no larger than the
+maximum-density rate established in Step~7. Therefore,
+$\widehat f_\tau$ satisfies \eqref{eq:rate_f_hrhf}.
+Under \eqref{eq:opt_bandwidths_thm},
+\[
+\sup_{v\in\mathcal V_{\tau,0}}
+\left|
+\widehat f_\tau(v)-f_\tau(v)
+\right|
+=
+O_p\!\left(
+\left(\frac{\log L}{L}\right)^{\frac{R}{2R+3}}
+\right).
+\]
+\end{proof}
+
+
+
+\begin{proof}[Proof of Proposition~\ref{prop:global_cdf}]
+Fix $\tau$, $v\in(\underline v,\bar v)$ and $\varepsilon>0$.
+Choose auxiliary fixed intervals
+$\mathcal B_0\Subset\mathcal B_1=
+[\underline b_1,\overline b_1]\Subset(\underline b,\bar b)$
+with $\beta_\tau(v)\in\mathcal B_0$ such that
+\[
+G_\tau^{\max}(\underline b_1)
++1-G_\tau^{\max}(\overline b_1)<\varepsilon.
+\]
+Let $\widehat F_\tau^{\max}$ be the fixed-cap estimator
+of Section~\ref{sec:estimation} for this choice of
+$\mathcal B_1$. By Theorem~\ref{thm:rate},
+$\widehat F_\tau^{\max}(v)\xrightarrow{p}F_\tau(v)^{n_\tau}$.
+
+By Step~0 of its proof,
+$\Pr(\mathcal B_1\subseteq
+\mathcal B_{\mathrm{trim}}^{\mathrm{win}})\to1$.
+On this event, both estimators have identical contributions
+from nodes in $\mathcal B_1$ and the residual mass at
+$-\infty$. Differences from all remaining nodes are bounded
+by their total product-limit weight, so
+\[
+\begin{aligned}
+\bigl\|\widehat F_{\tau,L}^{\max,\mathrm{cf}}
+       -\widehat F_\tau^{\max}\bigr\|_\infty
+&\le \widehat G_\tau^{\max}(\underline b_1)
+       +1-\widehat G_\tau^{\max}(\overline b_1)\\
+&\xrightarrow{p}G_\tau^{\max}(\underline b_1)
+       +1-G_\tau^{\max}(\overline b_1)
+       <\varepsilon,
+\end{aligned}
+\]
+where the convergence follows from \eqref{eq:step5_rate_G}.
+Since $\varepsilon$ is arbitrary, the full-trimming
+maximum-value CDF is consistent at every fixed interior $v$.
+
+It is nondecreasing and bounded in $[0,1]$, while
+$F_\tau^{n_\tau}$ is continuous with compact support.
+A finite-grid monotonicity argument therefore gives
+\[
+\bigl\|\widehat F_{\tau,L}^{\max,\mathrm{cf}}
+-F_\tau^{n_\tau}\bigr\|_\infty\xrightarrow{p}0,
+\]
+including any estimated mass at $\pm\infty$.
+Finally, $|x^{1/n_\tau}-y^{1/n_\tau}|
+\le |x-y|^{1/n_\tau}$ for $x,y\in[0,1]$, and the
+number of types is finite. This proves the claim.
+\end{proof}
+
+% =========================================================
+
+
+
+
+
+
+
+
+\clearpage
+\section{Equilibrium uniqueness}\label{app:uniqueness}
+
+\citet[Theorem~1(iii)]{lebrun2006uniqueness}
+establishes uniqueness of the Bayesian Nash equilibrium
+in asymmetric IPV first-price auctions, among equilibria
+in which bidders do not bid above their valuations.
+The theorem requires independent, atomless valuation
+distributions with interval supports and differentiable
+CDFs whose densities are locally bounded away from zero.
+In addition, the valuation CDFs must be strictly
+log-concave in a right neighborhood of the highest
+lower support endpoint. The result is not restricted
+to pure or differentiable equilibrium strategies.
+
+These conditions hold in our setting. The common
+support $[\underline v,\bar v]\subseteq[0,\infty)$
+and Assumption~\ref{ass:A1} imply the required
+distributional regularity and
+$F_\tau(\underline v)=0$ for all $\tau$.
+To verify that no-overbidding holds in every
+equilibrium, first note that bidding zero guarantees
+a nonnegative payoff. Thus, bidding above one's
+valuation and winning with positive probability
+cannot be optimal. Consequently, the winning bid
+does not exceed the winner's valuation almost surely.
+For any $v>\underline v$, choose
+$t\in(\underline v,v)$. The event that all bidders'
+valuations are below $t$ has positive probability
+and implies that all bids are below $t$.
+By independence, bidding $t$ therefore wins with
+positive probability and yields strictly positive
+expected profit. Hence, even bids above the
+valuation that never win cannot be optimal.
+No-overbidding follows almost surely.
+
+Finally, Assumption~\ref{ass:A1} implies local strict
+log-concavity of each $F_\tau$. Indeed,
+\[
+(\log F_\tau)''(v)
+=
+\frac{f_\tau'(v)F_\tau(v)-f_\tau(v)^2}
+     {F_\tau(v)^2}<0
+\]
+for $v>\underline v$ sufficiently close to
+$\underline v$, since the numerator converges to
+$-f_\tau(\underline v)^2<0$.
+Thus, \citet[Theorem~1(iii)]{lebrun2006uniqueness}
+implies essential uniqueness among all Bayesian
+Nash equilibria, including mixed equilibria.
+
+Equilibrium existence and characterization follow
+from \citet[Theorems~1--2]{lebrun1999first},
+as extended from a minimum admissible bid
+$\underline v$ to the nonbinding reserve
+$r=0\leq\underline v$ by
+\citet[Section~3, C.1]{lebrun2006uniqueness}.
+In particular, equilibrium bidding strategies
+are strictly increasing and differentiable
+on the valuation-support interior.
+
+
+
+
+\section{Additional estimation details}\label{app:estimation}
+
+\subsection{Full-bid benchmark}\label{app:gpv-benchmark}
+
+For $N\geq2$ homogeneous bidders per auction and $L$ auctions, estimate the individual bid CDF and density by
+\begin{equation}\label{eq:Ghat_gpv}
+\widehat G(b)=\frac{1}{NL}\sum_{l=1}^L\sum_{i=1}^N\mathbf 1\{B_{il}\le b\},
+\end{equation}
+\begin{equation}\label{eq:ghat_gpv}
+\widehat g(b)=\frac{1}{NLh_g}\sum_{l=1}^L\sum_{i=1}^N
+K_g\!\left(\frac{b-B_{il}}{h_g}\right).
+\end{equation}
+Let $K_g$ have support in $[-\rho_g/2,\rho_g/2]$ and define
+\[
+\mathcal B_{\mathrm{trim}}^{\mathrm{GPV}}
+=\mathcal B_{\mathrm{trim}}(h_g,\rho_g;\{B_{il}\}_{l,i})
+\]
+using \eqref{eq:Btrim_generic}.
+
+On this interval, set
+\begin{equation}\label{eq:phihat_gpv}
+\widehat\phi(b)=b+\frac{1}{N-1}\frac{\widehat G(b)}{\widehat g(b)}.
+\end{equation}
+The pseudo-values are
+\begin{equation}\label{eq:Vhat_mapping_gpv}
+\widehat V_{il}:=\begin{cases}
+-\infty,&B_{il}<\inf\mathcal B_{\mathrm{trim}}^{\mathrm{GPV}},\\
+\widehat\phi(B_{il}),&B_{il}\in\mathcal B_{\mathrm{trim}}^{\mathrm{GPV}},\\
++\infty,&B_{il}>\sup\mathcal B_{\mathrm{trim}}^{\mathrm{GPV}}.
+\end{cases}
+\end{equation}
+For a kernel $K_f$ and bandwidth $h_f$, estimate
+\begin{equation}\label{eq:fhat_gpv}
+\widehat f(v)=\frac{1}{NLh_f}\sum_{l=1}^L\sum_{i=1}^N
+K_f\!\left(\frac{v-\widehat V_{il}}{h_f}\right),
+\end{equation}
+with infinite pseudo-values contributing zero at finite $v$.
+GPV assigns $+\infty$ to both trimmed tails. Our lower-tail convention leaves the density estimator unchanged while preserving lower-tail mass in a pseudo-value CDF.
+
+\subsection{Symmetric winner-only benchmark}\label{app:gpv-winner-benchmark}
+
+Under homogeneity ($K=1$ and $n_1=N$), the product-limit estimator reduces to the empirical winning-bid CDF, with each winning observation receiving weight $1/L$. Following \eqref{eq:gpv_inversion}, we estimate the inverse bidding strategy by
+\[
+\widehat\phi(b)=b+\frac{N}{N-1}\frac{\widehat H(b)}{\widehat\gamma(b)},
+\]
+where $\widehat H$ and $\widehat\gamma$ are the empirical CDF and kernel density estimator of the winning bids, respectively. We use bandwidth trimming without imposing an additional fixed bid interval.
+
+The pseudo-values $\widehat V_l$ are constructed as in \eqref{eq:extended_inversion_pminfty_finite}. The estimated maximum-value distribution and density are
+\[
+\widehat F^{\max}(v)=\frac{1}{L}\sum_{l=1}^L\mathbf 1\{\widehat V_l\le v\},
+\qquad
+\widehat f^{\max}(v)=\frac{1}{Lh_f}\sum_{l:\widehat V_l\in\mathbb R}
+K_f\!\left(\frac{v-\widehat V_l}{h_f}\right).
+\]
+The individual value CDF and density follow from the order-statistic correction in \eqref{eq:winner_only_correction} with $n_\tau=N$.
+
+Both homogeneous estimators evaluate $\widehat H(b)$ as the fraction of winning bids at or below $b$. We use a binned FFT approximation for first-stage kernel smoothing and evaluate the second-stage weighted kernel sums directly. The second-stage bandwidth uses one finite pseudo-value per distinct retained bid with positive weight.
+
+\subsection{Mass accounting after trimming}\label{app:mass-accounting}
+
+\begin{lemma}[Mass accounting after trimming]
+\label{lem:mass_trim_max_vs_prim}
+Assume $\int_{\mathbb R}K_f(u)\,du=1$. Then the total mass of the
+estimated maximum-value density equals the increase in the estimated
+maximum-value CDF over its finite part:
+\begin{equation}\label{eq:mass_accounting_max}
+\int_{\mathbb R}
+\widehat f_\tau^{\max}(v)\,dv
+=
+\lim_{v\to+\infty}
+\widehat F_\tau^{\max}(v)
+-
+\lim_{v\to-\infty}
+\widehat F_\tau^{\max}(v).
+\end{equation}
+
+\end{lemma}
+
+\begin{proof}
+Let $\mathcal I_\tau:=\{m:\widehat\phi_\tau^{\,e}(b_m)\in\mathbb R\}$ be the nodes with finite pseudo-values. Integrating the finite sum in \eqref{eq:fhat_max_def} and using $\int K_f=1$ gives
+\[
+\int_{\mathbb R}\widehat f_\tau^{\max}(v)\,dv
+=\sum_{m\in\mathcal I_\tau}\Delta\widehat G_\tau^{\max}(b_m).
+\]
+In \eqref{eq:Fhat_max_def}, the residual mass and nodes mapped to $-\infty$ enter both finite-line limits, whereas nodes mapped to $+\infty$ enter neither. Their difference is therefore the same sum over $\mathcal I_\tau$, proving \eqref{eq:mass_accounting_max}.
+\end{proof}
+
+An analogous exact finite-sample identity is not asserted for $\widehat f_\tau$, because the nonlinear order-statistic correction multiplies the smooth kernel estimator $\widehat f_\tau^{\max}$ by a
+$v$-varying function of the step CDF $\widehat F_\tau^{\max}$, which is not an antiderivative of
+$\widehat f_\tau^{\max}$.
+
+
+\subsection{Additional simulation results}\label{app:asymmetry}
+
+\begin{figure}[!htbp]
+\centering
+
+\includegraphics[width=0.96\textwidth,height=0.60\textheight,keepaspectratio]
+{figures/simulations/density_winner_only_asymmetry_comparison_L5000_bw1.png}
+\caption{Symmetry restrictions, competitor asymmetry, and winner-only density recovery.}
+\label{fig:placebo_asymmetry_type1}
+\par\smallskip
+\footnotesize\raggedright
+\textit{Note:} All panels estimate $f_1$ from winner-only data with five bidders, $L=5{,}000$, and $c=1$. Panels (a)--(b) use the same winning bids from homogeneous $F_1$ bidders. Panel (a) pools observations, while panel (b) retains artificial type labels. Panels (b)--(c) use the two-type estimator with $(n_1,n_2)=(3,2)$; panel (c) uses the asymmetric baseline. Curves show pointwise means and medians, and shading shows 5th--95th percentiles across Monte Carlo replications, not confidence bands. Vertical dashed lines show median retained value boundaries across replications with finite mapped endpoints, after shifting each replication's boundaries inward by one second-stage bandwidth. Density-weighted MSE is integrated over the full value support, as in Table~\ref{tab:asymmetry_mse}.
+\par
+\end{figure}
+\clearpage
+
+\section{Empirical data and figures}\label{app:empirical-figures}
+
+\subsection*{Sample construction and implementation}
+The TED extracts contain approximately 8 million rows and 7 million distinct nonempty award IDs across 33 countries in 2015--2023; about 6 million records report an awarded contract. An award ID need not identify a distinct lot or competitive process. Poland has the most records in these extracts (about 1.4 million before restrictions). Medical equipment and pharmaceuticals are its largest three-digit CPV groups, accounting for 27.9\% and 33.5\%, respectively, of all distinct Polish award records before the estimation restrictions.
+
+For Figure~\ref{fig:ted-reporting}, repeated rows sharing an award ID count once. A field is available only when every representation reports the same value; missing or conflicting values remain unavailable. Partially complete rows are not combined, and incomplete records remain in the reporting denominator. An SME tender count is considered reported if it is a consistently recorded nonnegative integer. A complete consistently reported outcome is a noncancelled award with a positive payment, integer tender counts satisfying $n\ge1$ and $0\le n_{\mathrm{SME}}\le n$, and a known winner SME status compatible with those counts. This reporting measure requires neither an initial estimate nor multiple tenders.
+
+An estimation observation is an award outcome attributable to a single lot within its award notice. We exclude awards covering multiple identifiable lots, lots associated with multiple award outcomes, and unresolved lot assignments. In the absence of lot labels and references, we admit undivided procurements only if at least one lot count is reported, all reported lot counts are zero or one, and the notice contains at most one nonempty award ID.
+
+Repeated source representations must satisfy the sample restrictions and agree on all loaded substantive fields to be consolidated into a single observation. We do not reconcile repeated publications across award notices, so different award IDs may refer to the same underlying lot award. References to awarded lots denote these within-notice observations.
+
+The estimation sample requires a single-firm award in an open, non-framework procedure, a positive payment, valid participation counts and winner type, 2--100 tenders, and a buyer-reported initial estimate of EUR~1,000--1 billion. Contracts must be recorded as supplies, services or works. Indicated dynamic purchasing systems and electronic auctions are excluded. No award-notice-form restriction is imposed. The criterion screen retains lowest-price awards (L), most-economically-advantageous awards (M) with a valid reported price weight of at least 50\% or a missing weight, and awards with no criterion code. Applying the price-only auction model to this sample is therefore a maintained approximation.
+
+After lot attribution, award-status and core outcome checks, 60,154 equipment and 87,197 pharmaceutical award IDs remain. Applying the remaining sample restrictions yields 34,024 equipment and 44,957 pharmaceutical observations.
+
+We restrict estimation to cells with at least 100 observations, with no additional minimum number of distinct notices or wins by either type. Homogenization uses all screened observations, including those in cells below this threshold. One eligible cell cannot be estimated: the equipment $(2,0)$ cell with 10,916 observations has an empty retained payment interval. All eligible mixed cells are successfully fitted, so this failure does not affect the mixed-cell aggregation or the counterfactual analysis, which uses the $(1,1)$ cells.
+
+For homogenization, year indicators refer to the publication year, four-digit CPV indicators are derived from the notice's main CPV code, and performance regions are defined at the NUTS-2 level. Missing or ambiguous categorical information is assigned to an unknown category.
+
+The first-stage bandwidth follows the baseline rule with $c=1$, using the standard deviation of all transformed payments in the cell.
+
+
+\subsection*{Observation counts and probability masses}
+Table~\ref{tab:ted-mass-accounting} separates winning observations,
+finite pseudo-cost observations, distinct finite cost nodes, and
+estimated primitive probability masses in the originating $(1,1)$ cells.
+Tied winning payments are combined before product-limit weighting,
+so the number of finite observations can exceed the number of nodes.
+The low and high columns are the masses at $-\infty$ and $+\infty$
+in cost space. Both normalization and recovered-endpoint completion
+use the same nodes and masses shown here; their treatment of the
+unresolved tails differs.
+Bid trimming produces nonfinite winning pseudo-costs for 272 of 5,426 pharmaceutical awards and 278 of 5,543 equipment awards, about 5\% in either sector.
+
+\begin{table}[!htbp]
+\centering
+\small
+\caption{Observation counts and primitive probability masses in the $(1,1)$ cells}
+\label{tab:ted-mass-accounting}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lrrrrrr}
+\toprule
+Bidder type & Wins & \shortstack{Finite\\observations} &
+\shortstack{Distinct\\finite costs} & \shortstack{Low tail\\(\%)} &
+\shortstack{Finite\\(\%)} & \shortstack{High tail\\(\%)} \\
+\midrule
+\multicolumn{7}{l}{\textit{Pharmaceuticals; 5,426 awards}} \\
+SME & 3,029 & 2,882 & 2,861 & 1.35 & 84.32 & 14.33 \\
+Non-SME & 2,397 & 2,272 & 2,259 & 1.17 & 81.34 & 17.50 \\
+\midrule
+\multicolumn{7}{l}{\textit{Medical equipment; 5,543 awards}} \\
+SME & 2,930 & 2,775 & 2,740 & 1.40 & 82.84 & 15.76 \\
+Non-SME & 2,613 & 2,490 & 2,455 & 1.12 & 82.97 & 15.91 \\
+\bottomrule
+\end{tabular}
+\par\smallskip
+\footnotesize\raggedright
+\textit{Note:} Finite observations count winning observations
+with a finite pseudo-cost; distinct finite costs have positive estimated
+mass. Probabilities are primitive CDF masses, not observation shares.
+Unresolved tails include product-limit residual mass where present. Percentages may not sum to 100 because of rounding.
+\par
+\end{table}
+
+\subsection*{Cost support}
+Table~\ref{tab:ted-cost-support} reports the finite cost extrema and assumed support endpoints for the originating $(1,1)$ cells.
+
+\begin{table}[!htbp]
+\centering
+\small
+\caption{Retained cost extrema and assumed outer support (homogenized EUR)}
+\label{tab:ted-cost-support}
+\begin{tabular}{lrr}
+\toprule
+Quantity & Pharmaceuticals & Medical equipment \\
+\midrule
+Smallest finite cost $\underline c_{\mathrm{fin}}$
+    & $-157{,}734.49$ & $-190{,}380.97$ \\
+Largest finite cost $\overline c_{\mathrm{fin}}$
+    & $11{,}983.50$ & $9{,}555.46$ \\
+Finite-mixture IQR $D$
+    & $7{,}944.28$ & $7{,}746.88$ \\
+Assumed lower support $\underline c=\underline c_{\mathrm{fin}}-D$
+    & $-165{,}678.77$ & $-198{,}127.86$ \\
+Assumed upper support $\bar c=\overline c_{\mathrm{fin}}+D$
+    & $19{,}927.77$ & $17{,}302.34$ \\
+\bottomrule
+\end{tabular}
+\par\smallskip
+\footnotesize\raggedright
+\textit{Note:} The finite extrema are taken across both bidder types in the originating $(1,1)$ cell.
+\par
+\end{table}
+
+The quartiles defining $D$ are calculated using estimated probability masses rather than equal weights on recovered cost nodes. Conditioning on finite costs is used only to calculate $D$ and does not alter the probability masses used for tail completion.
+
+\begin{figure}[!htbp]
+\centering
+
+
+\includegraphics[width=\textwidth]{figures/empirical_illustration/share_countries.png}
+\caption{Consistent reporting of SME tender counts and complete award outcomes, 2015--2023.}
+\label{fig:ted-reporting}
+\par\smallskip
+\footnotesize\raggedright
+\textit{Note:} Both panels use all distinct nonempty award IDs in each country and publication year as the denominator, including incomplete records, before imposing the estimation restrictions.
+\par
+\end{figure}
+
+\begin{figure}[!htbp]
+\centering
+
+\includegraphics[width=\textwidth]{figures/empirical_illustration/cell_counts.png}
+\caption{Bidder compositions in the screened Polish samples.}
+\label{fig:ted-compositions}
+\par\smallskip
+\footnotesize\raggedright
+\textit{Note:} The figure includes all screened lot observations before imposing the cell-size restriction. Colour indicates the number of lots per cell on a logarithmic scale; red outlines identify cells with at least 100 observations. The display includes up to eight tenders of each type. Panel titles report the full sample totals and the numbers outside the displayed window.
+\par
+\end{figure}
+
+\begin{figure}[!htbp]
+\centering
+
+\includegraphics[width=\textwidth]{figures/empirical_illustration/aggregate_cdfs.png}
+\caption{Aggregated individual cost CDFs by sector.}
+\label{fig:ted-aggregate-cdfs}
+\par\smallskip
+\footnotesize\raggedright
+\textit{Note:} Cell-specific CDFs are averaged across successfully estimated mixed cells, with weights proportional to the number of lot observations in each cell before trimming. The same weights are used for both bidder types. $N$ is the total number of observations in these cells. Costs are measured in thousands of homogenized euros. No tail completion or renormalization is applied.
+\par
+\end{figure}
+
+
+
+%\input{appendix_FPA_counterfactual}
+\clearpage
+\bibliography{references}
+\end{document}
+
+

@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "review_date": "2026-12-14",
+  "active_source_sha256": "3ef17a01d7073d26e23efbea8dbe3ad13c18f81bfc3f5aad2471f843bf430755",
+  "scope": "Current manuscript numerical prose, tables and figures; exact computed fragments are checked by replication_reporting.py and displayed in result_ledger.csv. This receipt is a change guard, not a numerical verification.",
+  "computed_claim_groups": [
+    "Simulation replication counts, design, Table 1 WMSEs, relative changes, winning shares and lower-tail error shares",
+    "Counterfactual revenue means, completion widths, population references and tail probabilities",
+    "TED source counts, reporting shares, sample selection, eligible and failed cells, focal counts, probability masses, payments and support endpoints",
+    "Analytical kernel integrals and bandwidth constants; all 12 graphics underlying nine figures"
+  ],
+  "exceptions": [
+    {
+      "category": "external contextual input",
+      "location": "Introduction",
+      "claims": "EUR 2.6 trillion; approximately 15% of GDP; 2023",
+      "source": "EC2025SWD332, Tables 83 and 84 and opening summary",
+      "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=celex:52025SC0332",
+      "replication": "Cited external statistics, not estimates from auction data. Recorded in docs/external-numbers.csv."
+    },
+    {
+      "category": "declared inputs",
+      "claims": "Bidder counts, model distributions, sample sizes, seed ranges, bandwidth and trim rules, support bounds, years, CPV codes, figure percentiles and selection thresholds",
+      "replication": "Declared in the canonical notebooks and producing manifests; see docs/result-map.md."
+    },
+    {
+      "category": "theory and typesetting",
+      "claims": "Mathematical constants, indices, equations, reference labels, years in citations and layout dimensions",
+      "replication": "Exposition or identifiers; not empirical estimates. The analytical kernel calculation is checked separately."
+    }
+  ],
+  "maintenance": "After changing active manuscript text, inspect changed claims, add/update calculations and scoped checks as necessary, then update this receipt. Never update the digest solely to silence a failed check."
+}

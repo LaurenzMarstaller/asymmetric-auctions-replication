@@ -1,0 +1,29 @@
+{
+  "description": "Official public TED award extracts used by exploration.ipynb. Raw and processed records remain unversioned.",
+  "archives": [
+    {
+      "filename": "ted-contract-award-notices-2015.zip",
+      "url": "https://data.europa.eu/api/hub/store/data/ted-contract-award-notices-2015.zip",
+      "sha256": "6c605a59016b5339dc0863344451467e46420808add3f387c73b1d67f70fdea3",
+      "bytes": 47267966
+    },
+    {
+      "filename": "ted-contract-award-notices-2016.zip",
+      "url": "https://data.europa.eu/api/hub/store/data/ted-contract-award-notices-2016.zip",
+      "sha256": "d8f1d73477119e0dcc8e5e18d2ee35c3b0841621edb6d685e0f27f8a10503285",
+      "bytes": 46776384
+    },
+    {
+      "filename": "ted-contract-award-notices-2017.zip",
+      "url": "https://data.europa.eu/api/hub/store/data/ted-contract-award-notices-2017.zip",
+      "sha256": "faa5ac7bd6f0180ce6713bccd71b00480917d575945ab10c17c73d38dda362f0",
+      "bytes": 63498372
+    },
+    {
+      "filename": "ted-contract-award-notices-2018-2023.zip",
+      "url": "https://data.europa.eu/api/hub/store/data/ted-contract-award-notices-2018-2023.zip",
+      "sha256": "857bc986485e25e68c09db2d44772e8f677e577fd86d84e3984653b3ec0ba8a5",
+      "bytes": 559734944
+    }
+  ]
+}
