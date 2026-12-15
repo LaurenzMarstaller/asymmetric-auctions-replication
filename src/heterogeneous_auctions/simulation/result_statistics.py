@@ -1,12 +1,7 @@
-"""Reproduce manuscript tables, statistics and the appendix figure from saved CSVs.
-
-No sampling or estimation occurs here. Inputs and exported artifact hashes are
-recorded so publication copies can be traced to their original analysis tables.
-"""
+"""Statistics for Table 1 and the simulation text, and the Figure 6 plot."""
 
 from __future__ import annotations
 
-import hashlib
 import json
 from pathlib import Path
 
@@ -15,7 +10,6 @@ import pandas as pd
 from scipy.integrate import trapezoid
 
 from .cdf_counterfactuals import CDF_METHODS
-from .provenance import implementation_provenance
 
 # Target, estimator, scenario and reported group; asymmetric rows share one fit.
 SYMMETRY_CELLS = (
@@ -234,120 +228,4 @@ def cdf_statistics(records, references):
                     row[f"mean_{key}"] = float(values.mean()) if len(values) else np.nan
                 tails.append(row)
     return pd.DataFrame(rows), pd.DataFrame(tails)
-
-
-def _sha256(path):
-    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
-
-
-def build_simulation_report(
-    analysis_root,
-    *,
-    include_density=True,
-    cdf_study_dir=None,
-    density_l=5000,
-    support=(0.05, 2.5),
-    require_paper_figures=False,
-):
-    """Write manuscript-ready tables/statistics and a hashed export mapping.
-
-    Missing requested source tables/settings fail explicitly. CDF-only calculations
-    set ``include_density=False``. No external manuscript files are overwritten.
-    """
-    root = Path(analysis_root)
-    output = root / "report"
-    output.mkdir(parents=True, exist_ok=True)
-    inputs, artifacts = [], []
-
-    def read_csv(path):
-        path = Path(path)
-        if not path.is_file():
-            raise FileNotFoundError(f"Missing paper-report source table: {path}")
-        inputs.append({"path": str(path.resolve()), "sha256": _sha256(path)})
-        return pd.read_csv(path)
-
-    def artifact(path, destination=None):
-        path = Path(path)
-        artifacts.append(
-            {
-                "path": str(path.relative_to(root)) if path.is_relative_to(root) else str(path.resolve()),
-                "sha256": _sha256(path),
-                "paper_destination": destination,
-            }
-        )
-
-    if include_density:
-        tables = {
-            name: read_csv(root / "simulation_csvs" / f"{name}_metrics.csv")
-            for name in ("summary", "pointwise", "density")
-        }
-        table, metrics = density_statistics(
-            tables["summary"], tables["pointwise"], size=density_l, support=support
-        )
-        path = output / "symmetry_statistics.csv"
-        table.to_csv(path, index=False)
-        artifact(path)
-        path = output / "symmetry_prose_statistics.json"
-        path.write_text(json.dumps(metrics, indent=2, allow_nan=False) + "\n")
-        artifact(path)
-        for path in plot_symmetry_comparison(tables["density"], table, output, size=density_l):
-            artifact(path, "figures/simulations/" + path.name)
-        required = (
-            [("density_plots", f"density_hetero_winner_type_1_L{size}_bw1.png") for size in (500, 5000)]
-            + [("density_plots", f"density_homo_all_L{size}_bw1.png") for size in (100, 1000)]
-            + [
-                ("MSE_pseudoval_plots", "pointwise_mse_by_L_hetero_winner_type_1_bw1.png"),
-                ("MSE_pseudoval_plots", "pointwise_mse_by_bandwidth_hetero_winner_type_1_L2500.png"),
-            ]
-        )
-        for folder, name in required:
-            path = root / folder / name
-            if path.exists():
-                artifact(path, "figures/simulations/" + name)
-            elif require_paper_figures:
-                raise FileNotFoundError(f"Missing required paper figure: {path}")
-    if cdf_study_dir is not None:
-        cdf = Path(cdf_study_dir)
-        manifest_path = cdf / "study_manifest.json"
-        manifest = json.loads(manifest_path.read_text())
-        inputs.append({"path": str(manifest_path.resolve()), "sha256": _sha256(manifest_path)})
-        records = read_csv(cdf / "counterfactual_estimates.csv")
-        config = manifest.get("config", {})
-        if not {"n_sims", "seed_start", "l_values"}.issubset(config):
-            raise ValueError("CDF paper input requires manifest replication count, seed start and sample sizes.")
-        expected_seeds = set(range(config["seed_start"], config["seed_start"] + config["n_sims"]))
-        if set(records.L) != set(config["l_values"]):
-            raise ValueError("CDF paper records do not cover the manifest sample sizes.")
-        for size, group in records.groupby("L"):
-            if len(group) != config["n_sims"] or set(group.seed) != expected_seeds:
-                raise ValueError(f"CDF paper records do not cover the manifest seed grid at L={size}.")
-        stats, tails = cdf_statistics(records, manifest["references"])
-        for frame, name in ((stats, "cdf_completion_statistics.csv"), (tails, "cdf_tail_mass_statistics.csv")):
-            path = output / name
-            frame.to_csv(path, index=False)
-            artifact(path)
-        for extension in ("pdf", "png"):
-            path = cdf / f"counterfactual_five_methods_paper.{extension}"
-            if path.is_file():
-                artifact(path, f"figure_4.{extension}")
-            elif require_paper_figures:
-                raise FileNotFoundError(f"Missing required paper figure: {path}")
-    if not inputs:
-        raise ValueError("Select density and/or CDF inputs for paper reporting.")
-    manifest = {
-        "schema_version": 1,
-        "inputs": inputs,
-        "artifacts": artifacts,
-        "analysis_provenance": implementation_provenance(),
-        "density_L": density_l if include_density else None,
-        "includes_density": include_density,
-        "includes_cdf": cdf_study_dir is not None,
-        "cdf_config": config if cdf_study_dir is not None else None,
-        "tail_error_definition": "Trapezoidal integral of saved pointwise MSE times true density, with interpolated cutoffs.",
-        "cdf_sample": "Finite estimates for all five methods and all three compositions.",
-    }
-    path = output / "result_manifest.json"
-    path.write_text(json.dumps(manifest, indent=2) + "\n")
-    return path
-
 

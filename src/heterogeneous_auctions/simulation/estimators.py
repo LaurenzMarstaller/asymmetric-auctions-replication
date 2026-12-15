@@ -11,7 +11,6 @@ from .helpers import (
     apply_tail_trimming,
     empirical_cdf,
     empirical_pdf_k,
-    get_kernel,
     get_kernel_spec,
     inversion_homogeneous,
     trim_bounds,

@@ -1,14 +1,8 @@
-"""Notebook-driven comparison of five CDF-based SPA revenue estimators.
-
-Every seed is retained, including failures. Each fit recovers primitives once
-using the original bidder counts; only the revenue functional changes under
-entry. Producing source/configuration fingerprints and small atomic checkpoints
-prevent mixing implementations or losing an entire sample-size run.
-"""
+"""Five CDF-based counterfactual estimators using the same fitted seed records."""
 from __future__ import annotations
 
 from concurrent.futures import ProcessPoolExecutor
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass
 import json
 import multiprocessing
 from pathlib import Path
@@ -20,8 +14,6 @@ from scipy.special import roots_legendre
 
 from .cdf_counterfactuals import CDF_METHODS, compute_five_cdf_counterfactuals
 from .estimators import GPV_Estimator_Two_Types_Winner_Only
-from .provenance import implementation_provenance, scientific_configuration
-from .raw_batches import configuration_hash
 
 
 METHODS = CDF_METHODS
@@ -32,12 +24,11 @@ class CDFCounterfactualStudyConfig:
     l_values: tuple[int, ...] = (500, 1250, 2500, 5000, 12500, 25000)
     n_sims: int = 10000
     seed_start: int = 1
-    checkpoint_size: int = 25
+    batch_size: int = 25
     density_grid_size: int = 1000
-    revision: str = "five-cdf-methods-2026-11-21"
 
     def __post_init__(self):
-        for name, minimum in (("n_sims", 2), ("seed_start", 0), ("checkpoint_size", 1), ("density_grid_size", 100)):
+        for name, minimum in (("n_sims", 2), ("seed_start", 0), ("batch_size", 1), ("density_grid_size", 100)):
             value = getattr(self, name)
             if isinstance(value, bool) or not np.isfinite(value) or int(value) != value or value < minimum:
                 raise ValueError(f"{name} must be an integer >= {minimum}.")
@@ -147,68 +138,27 @@ def _write_csv(frame, path):
     temporary.replace(path)
 
 
-def _validate_batch(frame, *, size, seeds, path):
-    if len(frame) != len(seeds) or set(frame.seed) != set(seeds) or not (frame.L == size).all():
-        raise ValueError(f"Incomplete, duplicate, or wrong sample-size checkpoint: {path}")
-
-
 def run_cdf_counterfactual_study(dgp, config, output_dir, *, n_jobs=1):
-    """Compute small resumable checkpoints; analyze-only never fits or samples."""
-    if isinstance(n_jobs, bool) or int(n_jobs) != n_jobs or n_jobs < 1:
-        raise ValueError('n_jobs must be a positive integer.')
+    """Calculate every seed, then save the estimates, summary and population values."""
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
-    spec = {'config': asdict(config), 'dgp': scientific_configuration(dgp)}
-    digest = configuration_hash(spec)
-    provenance = implementation_provenance(dgp)
-    fingerprint = configuration_hash({'configuration': spec, 'implementation': provenance})
-    manifest_path = output_dir / 'study_manifest.json'
-    if manifest_path.exists():
-        manifest = json.loads(manifest_path.read_text())
-        if manifest['configuration_hash'] != digest:
-            raise ValueError('Existing CDF study configuration differs; use a new directory.')
-        saved = configuration_hash({'configuration': {'config': manifest['config'], 'dgp': manifest['dgp']}, 'implementation': manifest.get('producing_provenance')})
-        if manifest.get('producing_fingerprint') != saved:
-            raise ValueError('Invalid producing fingerprint.')
-        if 'all' != 'analyze' and saved != fingerprint:
-            raise ValueError('Producing implementation changed; use a new directory.')
-        refs = manifest['references']
-    else:
-        if any(output_dir.glob('batch_*.csv')):
-            raise ValueError('Checkpoints without producing manifest cannot be resumed.')
-        refs = population_references(dgp)
-        if implementation_provenance(dgp) != provenance:
-            raise ValueError('Sources changed while computing references.')
-        manifest = {**spec, 'configuration_hash': digest, 'references': refs, 'producing_provenance': provenance, 'producing_fingerprint': fingerprint}
-        manifest_path.write_text(json.dumps(manifest, indent=2) + '\n')
+    refs = population_references(dgp)
+    (output_dir / 'population_values.json').write_text(json.dumps(refs, indent=2) + '\n')
     _initialize_worker(dgp, config, refs)
     frames = []
     for size in config.l_values:
-        for start in range(config.seed_start, config.seed_start + config.n_sims, config.checkpoint_size):
-            seeds = list(range(start, min(start + config.checkpoint_size, config.seed_start + config.n_sims)))
-            path = output_dir / f'batch_L{size}_seed{start}.csv'
-            if path.exists():
-                frame = pd.read_csv(path, float_precision='round_trip')
-                _validate_batch(frame, size=size, seeds=seeds, path=path)
+        for start in range(config.seed_start, config.seed_start + config.n_sims, config.batch_size):
+            seeds = list(range(start, min(start + config.batch_size, config.seed_start + config.n_sims)))
+            jobs = [(size, seed) for seed in seeds]
+            if n_jobs > 1:
+                with ProcessPoolExecutor(max_workers=n_jobs, initializer=_initialize_worker,
+                                         initargs=(dgp, config, refs),
+                                         mp_context=multiprocessing.get_context('fork')) as pool:
+                    rows = list(pool.map(_study_seed, jobs, chunksize=1))
             else:
-                if implementation_provenance(dgp) != provenance:
-                    raise ValueError('Sources changed during computation; refusing mixed-provenance output.')
-                jobs = [(size, seed) for seed in seeds]
-                if n_jobs > 1:
-                    with ProcessPoolExecutor(max_workers=n_jobs, initializer=_initialize_worker, initargs=(dgp, config, refs), mp_context=multiprocessing.get_context('fork')) as pool:
-                        rows = list(pool.map(_study_seed, jobs, chunksize=1))
-                else:
-                    rows = list(map(_study_seed, jobs))
-                if implementation_provenance(dgp) != provenance:
-                    raise ValueError('Sources changed during computation; refusing to save checkpoint.')
-                frame = pd.DataFrame(rows)
-                _write_csv(frame, path)
-                print(f'CDF study: L={size:,}, replications {seeds[-1] - config.seed_start + 1}/{config.n_sims}', flush=True)
-            frames.append(frame)
-    analysis = {'producing_fingerprint': manifest['producing_fingerprint'], 'analysis_provenance': provenance}
-    analyses = output_dir / 'analyses'
-    analyses.mkdir(exist_ok=True)
-    (analyses / f'analysis-{configuration_hash(analysis)}.json').write_text(json.dumps(analysis, indent=2) + '\n')
+                rows = list(map(_study_seed, jobs))
+            frames.append(pd.DataFrame(rows))
+            print(f'CDF study: L={size:,}, replications {seeds[-1] - config.seed_start + 1}/{config.n_sims}', flush=True)
     records = pd.concat(frames, ignore_index=True)
     _write_csv(records, output_dir / 'counterfactual_estimates.csv')
     summary = summarize_study(records, refs)
@@ -221,8 +171,7 @@ def plot_cdf_counterfactual_study(output_dir):
     from .diagnostics import _get_pyplot
     output_dir = Path(output_dir)
     summary = pd.read_csv(output_dir / 'counterfactual_summary.csv')
-    manifest = json.loads((output_dir / 'study_manifest.json').read_text())
-    refs = manifest['references']
+    refs = json.loads((output_dir / 'population_values.json').read_text())
     summary = summary[summary['sample'] == 'matched']
     plt = _get_pyplot()
     styles = {'pessimistic': ('#0072B2', 'v', 'Pessimistic'), 'optimistic': ('#D55E00', '^', 'Optimistic'), 'support_endpoints': ('#CC79A7', 'D', 'Support endpoints'), 'recovered_endpoints': ('#E69F00', 's', 'Recovered endpoints'), 'normalize': ('#009E73', 'o', 'CDF normalized')}
@@ -256,7 +205,7 @@ def plot_cdf_counterfactual_study(output_dir):
             ax.plot(data.L, data['mean'], color=color, marker=marker, ms=marker_sizes[method], ls=line_styles[method], lw=1.8 if method == 'support_endpoints' else 1.3, markerfacecolor='none' if method in {'pessimistic', 'optimistic'} else color, markeredgewidth=1.0, zorder=6 if method == 'pessimistic' else 4, label=label)
         ax.set_title(f'({chr(97 + panel)}) {row_names[composition]}: ({counts[0]}, {counts[1]})', fontsize=11, loc='left')
         ax.set_xscale('log')
-        ticks = manifest['config']['l_values']
+        ticks = sorted(summary.L.unique())
         ax.set_xticks(ticks, [f'{n:,}' for n in ticks], rotation=0, ha='center')
         ax.tick_params(axis='both', labelsize=10)
         ax.grid(visible=False)

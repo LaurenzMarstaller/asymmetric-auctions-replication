@@ -34,8 +34,8 @@ python replicate.py
 
 This runs the full design: 10,000 simulation replications per setting, followed
 through to the reported results. The notebooks use the paper's fixed settings
-and triweight kernel. To inspect the calculations interactively, open the two
-notebooks with `jupyter lab` using the same Python environment.
+and triweight kernel. The command runs every code cell in both notebooks.
+Each run calculates the full set of results from the beginning.
 
 ## Results
 
@@ -65,5 +65,4 @@ using three workers on a machine with 10 logical CPUs and 16 GiB RAM. Allow 10 G
 free disk space. Installation and initial downloads require internet access.
 The tested platform is macOS arm64. Recreate `.venv` if the folder is moved or renamed.
 
-Intermediate calculations and restart checkpoints are kept in each notebook's
-`.cache/` folder. Data, caches and generated outputs are excluded from Git.
+Intermediate estimates are kept in each notebook's `.cache/` folder. Data, caches and generated outputs are excluded from Git.

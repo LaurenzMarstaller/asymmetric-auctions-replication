@@ -1,7 +1,6 @@
 """Export labeled figures, tables and numerical results from the two notebooks."""
 from __future__ import annotations
 
-import hashlib
 import html
 import json
 from pathlib import Path
@@ -10,18 +9,6 @@ import shutil
 import numpy as np
 import pandas as pd
 from scipy.integrate import quad
-
-
-def notebook_source_sha256(path):
-    notebook = json.loads(Path(path).read_text())
-    cells = [{"id": c["id"], "cell_type": c["cell_type"], "source": "".join(c["source"])}
-             for c in notebook["cells"]]
-    return hashlib.sha256(json.dumps(cells, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
-
-
-def source_sha256(path):
-    path = Path(path)
-    return notebook_source_sha256(path) if path.suffix == ".ipynb" else hashlib.sha256(path.read_bytes()).hexdigest()
 
 
 def _one(frame, **values):
@@ -123,10 +110,10 @@ class _Results:
 
 def export_simulation_results(source, output):
     result = _Results(source, output)
-    symmetry = result.read("report/symmetry_statistics.csv")
-    prose = result.read("report/symmetry_prose_statistics.json")
-    cdf = result.read("report/cdf_completion_statistics.csv")
-    tails = result.read("report/cdf_tail_mass_statistics.csv")
+    symmetry = result.read("symmetry_statistics.csv")
+    prose = result.read("symmetry_prose_statistics.json")
+    cdf = result.read("cdf_completion_statistics.csv")
+    tails = result.read("cdf_tail_mass_statistics.csv")
     summary = result.read("simulation_csvs/summary_metrics.csv")
     settings = set(summary[["scenario_id", "L", "bandwidth_scalar"]].itertuples(index=False, name=None))
     expected = {("hetero_winner", size, 1.) for size in (500, 1250, 2500, 5000, 12500, 25000)}
@@ -188,11 +175,11 @@ def export_simulation_results(source, output):
          "[8 sqrt(pi) R(K) / (3 mu_2(K)^2)]^(1/5)")]:
         result.number("Kernel-choice footnote", name, "", value, "replication_reporting.py", 2, calculation)
     result.figures(SIMULATION_FIGURES, ["density_plots", "MSE_pseudoval_plots", "MSE_bandwidth_plots",
-                                       "report", "counterfactuals/cdf_study"], include_densities=True)
+                                       "", "counterfactuals/cdf_study"], include_densities=True)
     result.estimates(["simulation_csvs/summary_metrics.csv", "simulation_csvs/pointwise_metrics.csv",
-                      "simulation_csvs/density_metrics.csv", "report/symmetry_statistics.csv",
-                      "report/symmetry_prose_statistics.json", "report/cdf_completion_statistics.csv",
-                      "report/cdf_tail_mass_statistics.csv", "counterfactuals/cdf_study/counterfactual_summary.csv"])
+                      "simulation_csvs/density_metrics.csv", "symmetry_statistics.csv",
+                      "symmetry_prose_statistics.json", "cdf_completion_statistics.csv",
+                      "cdf_tail_mass_statistics.csv", "counterfactuals/cdf_study/counterfactual_summary.csv"])
     return result.finish("Simulation results")
 
 

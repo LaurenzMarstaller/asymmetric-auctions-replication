@@ -68,8 +68,8 @@ def _combine(frames: list[pd.DataFrame], columns: list[str]) -> pd.DataFrame:
 
 
 def scenario_runner(scenario_id, spec, L, bandwidth_scalar, n_sims, seed_start,
-                    n_jobs, progress_every, raw_batch_dir, raw_batch_size):
-    """Estimate and summarize one density setting, retaining fitted-seed checkpoints."""
+                    n_jobs, progress_every, paired_samples):
+    """Estimate and summarize one density setting."""
     scenario_meta = _scenario_meta_from_spec(scenario_id, spec)
     scenario_meta.update(
         {
@@ -79,9 +79,11 @@ def scenario_runner(scenario_id, spec, L, bandwidth_scalar, n_sims, seed_start,
         }
     )
     seeds = list(range(int(seed_start), int(seed_start) + int(n_sims)))
-    # Matched arms share one DGP, one joint checkpoint and two reporting views.
+    # Matched arms use the same draws and fitted curves.
     source = spec.get("matched_source", spec)
     source_id = source["meta"]["setting"] if "matched_source" in spec else scenario_id
+    key = (source_id, L, bandwidth_scalar)
+    paired = paired_samples.setdefault(key, []) if "paired_view" in spec else None
     sim_out = run_simulation(
         source["dgp"],
         source["make_estimator"],
@@ -95,15 +97,11 @@ def scenario_runner(scenario_id, spec, L, bandwidth_scalar, n_sims, seed_start,
         n_jobs=int(n_jobs),
         progress_every=int(progress_every),
         bandwidth_scalar=float(bandwidth_scalar),
-        counterfactual=False,
-        raw_batch_dir=raw_batch_dir,
-        raw_batch_prefix=f"scenario={source_id}/L={int(L)}/bandwidth={float(bandwidth_scalar):g}",
-        raw_batch_size=int(raw_batch_size),
-        raw_batch_context={"scenario_id": source_id, "scenario": dict(source["meta"])},
         paired_view=spec.get("paired_view"),
-        compute_missing=True,
-        aggregate=True,
+        paired_draws=paired,
     )
+    if spec.get("paired_view") == "split":
+        paired_samples.pop(key)
     summary = pd.DataFrame(
         scenario_metric_records(
             sim_out=sim_out,
@@ -132,7 +130,7 @@ def scenario_runner(scenario_id, spec, L, bandwidth_scalar, n_sims, seed_start,
 
 
 def scenario_orchestrator(*, scenario_specs, scenario_settings, n_sims, seed_start,
-                          n_jobs, progress_every, analysis_root, raw_batch_dir, raw_batch_size=50):
+                          n_jobs, progress_every, analysis_root):
     """Run the paper's explicit (auction count, bandwidth) pairs for each scenario."""
     if set(scenario_settings) != set(scenario_specs):
         raise ValueError("scenario_settings must specify exactly the selected scenarios.")
@@ -154,11 +152,12 @@ def scenario_orchestrator(*, scenario_specs, scenario_settings, n_sims, seed_sta
             raise ValueError(f"{name} requires distinct (positive integer L, positive finite bandwidth) pairs.") from exc
         validated[name] = checked
 
+    paired_samples = {}
     collected = {"summary": [], "pointwise": [], "density": []}
     for scenario_id, spec in scenario_specs.items():
         for size, bandwidth in validated[scenario_id]:
             tables = scenario_runner(scenario_id, spec, size, bandwidth, int(n_sims), int(seed_start),
-                                     int(n_jobs), int(progress_every), raw_batch_dir, int(raw_batch_size))
+                                     int(n_jobs), int(progress_every), paired_samples)
             for name in collected:
                 collected[name].append(getattr(tables, name))
     folder = Path(analysis_root) / "simulation_csvs"
