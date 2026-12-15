@@ -1,3 +1,0 @@
-claim_id,location,year,value,unit,source_key,source_location,source_url,status
-external.eu_procurement_spending,Introduction,2023,2.6,trillion EUR,EC2025SWD332,"Opening summary; Table 83",https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=celex:52025SC0332,cited external input; not estimated from TED
-external.eu_procurement_gdp_share,Introduction,2023,15,percent of GDP,EC2025SWD332,"Opening summary; Table 84",https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=celex:52025SC0332,cited external input; not estimated from TED

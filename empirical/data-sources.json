@@ -1,5 +1,5 @@
 {
-  "description": "Official public TED award extracts used by exploration.ipynb. Raw and processed records remain unversioned.",
+  "description": "Public TED award extracts downloaded by empirical.ipynb.",
   "archives": [
     {
       "filename": "ted-contract-award-notices-2015.zip",

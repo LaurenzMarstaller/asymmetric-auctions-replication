@@ -1,8 +1,6 @@
-# Tested interpreter: CPython 3.14.7 (macOS arm64).
-# Install Python first: pip installs packages, not the Python interpreter.
-# .python-version records the tested interpreter; pyproject.toml declares compatibility.
-# Install from this folder: python -m pip install -r requirements.txt
-# Exact tested package versions, including transitive dependencies, are listed below.
+# Tested with CPython 3.14.7 on macOS arm64.
+# Install Python separately, then: python -m pip install -r requirements.txt
+# Exact tested package versions, including dependencies.
 -e .[dev]
 
 anyio==4.12.1

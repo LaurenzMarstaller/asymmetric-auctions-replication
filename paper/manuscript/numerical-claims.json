@@ -11,12 +11,8 @@
   ],
   "exceptions": [
     {
-      "category": "external contextual input",
-      "location": "Introduction",
-      "claims": "EUR 2.6 trillion; approximately 15% of GDP; 2023",
-      "source": "EC2025SWD332, Tables 83 and 84 and opening summary",
-      "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=celex:52025SC0332",
-      "replication": "Cited external statistics, not estimates from auction data. Recorded in docs/external-numbers.csv."
+      "category": "externally cited background statistics",
+      "replication": "Supported by the references in the manuscript; not computed from the auction sample."
     },
     {
       "category": "declared inputs",

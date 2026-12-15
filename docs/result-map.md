@@ -4,19 +4,9 @@ The paper source is `paper/manuscript/main.tex`. The simulation notebook is
 `simulation/simulation.ipynb`. The single `empirical/empirical.ipynb` prepares
 the data in Part I and estimates the model in Part II.
 
-Assembly writes `results.html`, `result_ledger.csv`, `numeral_inventory.csv`
-and `result_verification.json` beside the compiled paper under
-`outputs/replication/<run-id>/manuscript/`. The ledger displays calculated
-quantities and their sources; manuscript values remain manually typeset and
-are checked, never automatically replaced. A line range locates a result block;
-it does not certify every mathematical symbol in that block.
-
-The full numerical design requires all 16 density settings, 10,000 replications
-per setting and complete CDF seed coverage. Table 1 also has exact-support error
-moments, per-seed errors, and all 30,000 fixed-interval diagnostics under the
-run's `analysis/paper/` folder. Source/input provenance and all PDF dependencies
-are checked. The merged empirical notebook is identified by its ordered cell
-sources, so output autosaves are allowed while code edits invalidate provenance.
+The tables below locate the outputs behind the paper's numerical statements and
+figures. Assembly also creates a readable `results.html` and a spreadsheet
+`result_ledger.csv` in `outputs/replication/<run-id>/manuscript/`.
 
 ## Computed quantities
 
@@ -50,14 +40,8 @@ formatting, table selection and simple reporting arithmetic.
 
 ## Figures
 
-The simulation notebook calls `simulation/paper_reporting.py::build_paper_report`.
-Its `analysis/paper/paper_output_manifest.json` maps generated figures to the
-manuscript filenames and records hashes. The reporter refuses to substitute a
-historical manuscript figure when a generated source is missing or has the wrong
-hash. Empirical PNGs likewise require their producing exploration/analysis
-manifest's `figures[filename].sha256`; existence alone is insufficient. A failed
-figure check also removes any older copy from the generated assembly directory. Pilot figures can use the canonical manuscript destination for layout
-inspection, but the report labels the entire result as unverified.
+The simulation notebook creates the simulation figures; the empirical notebook
+creates the empirical figures. Assembly copies them to the manuscript paths below.
 
 | Manuscript asset under `figures/` | Generated source |
 |---|---|
@@ -74,23 +58,6 @@ inspection, but the report labels the entire result as unverified.
 | `empirical_illustration/share_countries.png` | `empirical/output/reporting_shares.png` |
 | `empirical_illustration/cell_counts.png` | `empirical/output/composition_cells.png` |
 
-Numerical curves, labels and percentile envelopes are produced by the existing
-plot/report functions. Rendering metadata and installed font/library versions can
-change image/PDF bytes without changing numerical results. Source hashes are
-recorded; byte equality with a historical image is not a scientific agreement test.
-
-
-## Scope
-
-`docs/external-numbers.csv` records the introduction's externally cited EU
-procurement/GDP statistics. They are source inputs, not TED sample estimates.
-Model choices, mathematical constants, indices and citation years are inventoried
-separately. The checks do not certify every theoretical proof.
-
-`paper/manuscript/numerical-claims.json` guards the reviewed active manuscript
-text. A new or edited numerical claim requires reviewing its producer/export and
-adding a suitable check; do not merely update the digest to silence a failure.
-
-The paper retains its original internal asset names under `figures/simulations/`
-and `figures/empirical_illustration/`. These are LaTeX asset destinations, not
-additional notebook folders. Assembly creates them from the two current notebooks.
+The `figures/simulations/` and `figures/empirical_illustration/` paths are the
+paper's original asset names. Assembly creates those directories from the outputs
+of the two notebooks.
