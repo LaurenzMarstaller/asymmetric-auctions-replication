@@ -5,12 +5,14 @@ Laurenz Marstaller
 
 This package generates the figures, tables and numerical results used in the paper.
 
+See [overview.md](overview.md) for a short guide to the code structure and simulation flow.
+
 ```text
 replication_asymmetric_auctions/
 ├── README.md
 ├── requirements.txt
 ├── replicate.py
-├── src/heterogeneous_auctions/     # shared estimator and reporting code
+├── src/heterogeneous_auctions/     # estimator, simulation and output helpers
 ├── simulation/
 │   ├── simulation.ipynb
 │   └── output/                    # simulation figures, tables and numbers
@@ -37,20 +39,29 @@ through to the reported results. The notebooks use the paper's fixed settings
 and triweight kernel. The command runs every code cell in both notebooks.
 Each run calculates the full set of results from the beginning.
 
+For each symmetric winner comparison, one run generates a sample and fits both
+the pooled and split estimates to those bids. Both reports are returned together;
+the notebook schedules 14 density settings producing 16 fits per replication.
+
 ## Results
 
-Open `results.html` in each `output/` folder for a file index and the calculated
-numbers. Figures are named by their number in the paper; Figure 1 has four panels.
+Figures are named by their number in the paper; Figure 1 has four panels.
+The simulation notebook's “Numbers used in the paper” cell displays Table 1
+and the numerical results quoted in the simulation text and kernel footnote.
+It excludes unquoted intermediate settings and diagnostics.
+The following export cell saves `table_1.csv`
+and one `paper_numbers.csv` with paper location, quantity, setting and full-precision value.
 
 | Folder | Figures | Tables |
 |---|---|---|
 | `simulation/output/` | `figure_1a.png`–`figure_1d.png`, `figure_2.png`, `figure_3.png`, `figure_4.pdf` (also PNG), `figure_6.png` | `table_1.csv` |
 | `empirical/output/` | `figure_5.png`, `figure_7.png`, `figure_8.png`, `figure_9.png` | `table_2.csv`, `table_3.csv`, `table_4.csv` |
 
-Each folder also contains `numbers.csv`, which identifies the location, meaning,
-calculation and source of numbers reported in the text and tables. `files.csv`
-describes every exported file. Additional density plots keep descriptive names;
-the underlying numerical estimates are in `output/estimates/`.
+The simulation's final cell also copies the numbered figures. Underlying statistics
+remain in `simulation/.cache/analysis/`, including the density plots in `density_plots/`.
+The empirical export also creates `results.html`, `numbers.csv` and `files.csv`
+to index its files and label reported numbers, and copies supporting numerical
+estimates to `empirical/output/estimates/`.
 
 ## Data and requirements
 

@@ -1,3 +1,5 @@
+
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -12,7 +14,16 @@ from .estimators import GPV_Estimator, GPV_Estimator_Two_Types
 
 @dataclass(frozen=True)
 class DistributionSpec:
-    """Parameters passed directly to a primitive value distribution."""
+    """Input parameters for one bidder type's value distribution.
+
+    The dataclass generates the constructor DistributionSpec(family, mu, sigma).
+    It only stores parameters; build_scenario_specs later uses them in a DGP.
+    For this paper, family="trunc_lognormal". The parameters mu and sigma are
+    the mean and standard deviation of log values before truncation. Common
+    truncation bounds are supplied separately as value_min and value_max.
+
+    Example: DistributionSpec(family="trunc_lognormal", mu=0.0, sigma=1.0).
+    """
 
     family: str
     mu: float
@@ -20,7 +31,22 @@ class DistributionSpec:
 
 @dataclass(frozen=True)
 class ScenarioSpec:
-    """One scientific DGP before expansion into all-bid and winner-only runs."""
+    """Input recipe for one auction environment, used later to build one DGP.
+
+    The dataclass constructor takes scenario_id, model, type1 and n1; n2
+    defaults to zero and type2 defaults to None. It stores the inputs and
+    calls __post_init__ to check them; build_scenario_specs builds the DGP later.
+
+    scenario_id is a base name: "hetero" becomes "hetero_all"/"hetero_winner".
+    For model="homogeneous", type1 describes all n1 bidders (n1 >= 2);
+    leave n2=0 and type2=None. For model="two_type", provide both distributions
+    and positive n1/n2 counts. Two types may have the same distribution, as
+    in the placebo-split experiments.
+
+    Example: ScenarioSpec(scenario_id="hetero", model="two_type",
+                          type1=f1, n1=3, n2=2, type2=f2),
+    where f1 and f2 are DistributionSpec instances.
+    """
 
     scenario_id: str
     model: Literal["homogeneous", "two_type"]
@@ -45,12 +71,6 @@ class ScenarioSpec:
     def total_bidders(self) -> int:
         return int(self.n1) + int(self.n2)
 
-@dataclass(frozen=True)
-class ScenarioDesign:
-    """Data-generating processes and estimator settings."""
-
-    scenario_specs: dict[str, dict[str, Any]]
-
 def _same_distribution(left: DistributionSpec, right: DistributionSpec) -> bool:
     return bool(
         left.family == right.family
@@ -59,7 +79,7 @@ def _same_distribution(left: DistributionSpec, right: DistributionSpec) -> bool:
     )
 
 
-def build_scenario_design(
+def build_scenario_specs(
     *,
     scenarios: Iterable[ScenarioSpec],
     kernel: str,
@@ -71,10 +91,25 @@ def build_scenario_design(
     value_grid_min: float,
     value_grid_max: float,
     bid_interior_value_bounds: tuple[float, float] | None = None,
-) -> ScenarioDesign:
-    """Construct the DGPs and density-estimation settings used by the notebook."""
+) -> dict[str, dict[str, Any]]:
+    """Build one DGP per input recipe and collect two run settings per DGP.
 
-    definitions = tuple(scenarios)
+    `scenarios` is a collection of ScenarioSpec recipes, e.g. [hetero, homo].
+    Common kernel, value support and numerical grids apply to all recipes.
+    The outer loop builds a DGP for each recipe; the inner loop registers:
+    - "<id>_all": observe all bids and use the all-bids estimation mode;
+    - "<id>_winner": observe winning bids and use winner-only estimation.
+
+    Each pair shares its DGP; all pairs go into one scenario_specs dictionary.
+    Each entry stores settings and an estimator factory, not fitted estimates.
+    Returns a dictionary indexed by IDs such as "hetero_winner". Each entry
+    contains dgp, make_estimator, sample_kwargs, fit_kwargs, true_density and meta.
+
+    Optional value anchors fix a common bid interval for two-type winner fits.
+    DGPs may solve equilibria here; sampling and fitting happen in the runner.
+    """
+
+    definitions = tuple(scenarios)  # Keep the same input recipes for repeated traversal.
     if not definitions:
         raise ValueError("At least one scenario must be supplied.")
     ids = [definition.scenario_id for definition in definitions]
@@ -88,17 +123,16 @@ def build_scenario_design(
         "v_grid_max": float(value_grid_max),
         "grid_size": int(grid_size),
     }
-    for name, bounds in (
-        ("bid_interior_value_bounds", bid_interior_value_bounds),
-    ):
-        if bounds is not None:
-            anchors = np.asarray(bounds, dtype=float)
-            if (
-                anchors.shape != (2,)
-                or not np.all(np.isfinite(anchors))
-                or not float(value_min) < anchors[0] < anchors[1] < float(value_max)
-            ):
-                raise ValueError(f"{name} must contain two ordered finite anchors strictly inside the value support.")
+    if bid_interior_value_bounds is not None:
+        anchors = np.asarray(bid_interior_value_bounds, dtype=float)
+        if (
+            anchors.shape != (2,)
+            or not np.all(np.isfinite(anchors))
+            or not float(value_min) < anchors[0] < anchors[1] < float(value_max)
+        ):
+            raise ValueError(
+                "bid_interior_value_bounds must contain two ordered finite anchors strictly inside the value support."
+            )
     scenario_specs: dict[str, dict[str, Any]] = {}
 
     for definition in definitions:
@@ -141,12 +175,12 @@ def build_scenario_design(
             family2 = getattr(dgp.dgp2, "distribution_family", definition.type2.family)
             is_heterogeneous = True
 
-        for suffix, winner_only in (("all", False), ("winner", True)):
+        for suffix, winner_only in (("all", False), ("winner", True)):  # Two modes per DGP.
             scenario_id = f"{definition.scenario_id}_{suffix}"
             fit_kwargs = dict(fit_base, **({"winner_only": True} if winner_only else {}))
             if winner_only and is_heterogeneous and bid_interior_value_bounds is not None:
-                # Fixed before sampling: intersect both types' bid images so
-                # both true inverses stay within the declared value anchors.
+                # Map value anchors to bids for each type, then intersect the
+                # bid intervals (max of lowers, min of uppers) before sampling.
                 lower, upper = map(float, bid_interior_value_bounds)
                 fixed_low = max(float(dgp.bidOne(lower)), float(dgp.bidTwo(lower)))
                 fixed_high = min(float(dgp.bidOne(upper)), float(dgp.bidTwo(upper)))
@@ -171,4 +205,4 @@ def build_scenario_design(
                 },
             }
 
-    return ScenarioDesign(scenario_specs=scenario_specs)
+    return scenario_specs

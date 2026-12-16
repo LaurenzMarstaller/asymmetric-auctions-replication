@@ -300,34 +300,12 @@ class Heterogeneous_GPV_DGP:
                 verbose=verbose,
             )
 
-        refinements = []
-        actual_grid = int(n_grid)
-        for attempt in range(5):
-            if not self._bid_out.get("converged", False):
-                raise RuntimeError("DGP equilibrium solver did not converge; no observations were generated.")
-            try:
-                quality = _validate_equilibrium(self, n_grid=actual_grid)
-                break
-            except ValueError as exc:
-                if attempt == 4:
-                    raise ValueError(f"DGP equilibrium failed validation after numerical grid refinement: {exc}") from exc
-                refinements.append({"n_grid": actual_grid, "reason": str(exc)})
-                actual_grid *= 2
-                if self.symmetric_equilibrium:
-                    self.dgp1.bid_grid_size = actual_grid
-                    self.dgp2.bid_grid_size = actual_grid
-                    self.dgp1._bid_interps.clear()
-                    self.dgp2._bid_interps.clear()
-                    self._bid_out["b_bar"] = float(common_bid(self.b))
-                else:
-                    self._bid1, self._bid2, self._bid_out = solve_fpa_two_groups(
-                        n1=self.n1, n2=self.n2, cdf1=self.dgp1.F, pdf1=self.dgp1.pdf,
-                        cdf2=self.dgp2.F, pdf2=self.dgp2.pdf, vmin=self.a, vmax=self.b,
-                        **{**self.solver_settings, "n_grid": actual_grid}, verbose=verbose,
-                    )
-        self.actual_solver_settings = {**self.solver_settings, "n_grid": actual_grid}
+        if not self._bid_out.get("converged", False):
+            raise RuntimeError("DGP equilibrium solver did not converge; no observations were generated.")
+        quality = _validate_equilibrium(self, n_grid=int(n_grid))
+        self.actual_solver_settings = dict(self.solver_settings)
         self._bid_out.update(equilibrium_validation=quality, requested_settings=dict(self.solver_settings),
-                             actual_settings=dict(self.actual_solver_settings), refinements=refinements)
+                             actual_settings=dict(self.actual_solver_settings), refinements=[])
 
     def bidOne(self, v):
         return self._bid1(v)

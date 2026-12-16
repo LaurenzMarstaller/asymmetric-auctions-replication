@@ -7,8 +7,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from heterogeneous_auctions.paths import STYLE_MPLSTYLE_PATH
-from heterogeneous_auctions.plot_contract import PLOT_AXIS_CONTRACT
+STYLE_MPLSTYLE_PATH = Path(__file__).resolve().parents[3] / "style.mplstyle"
 
 
 def _read_table(table: pd.DataFrame | Path | str) -> pd.DataFrame:
@@ -71,24 +70,15 @@ def _add_trim_lines(ax, low: float, high: float) -> None:
         ax.axvline(float(high), color="dimgray", linestyle="--", linewidth=1.3, label="_nolegend_")
 
 
-_COUNTERFACTUAL_MASS_MODES = ("normalize", "pessimistic", "optimistic")
-_COUNTERFACTUAL_MODE_STYLE = {
-    "normalize": {"label": "normalize", "color": "navy", "linestyle": "-", "marker": "o"},
-    "pessimistic": {"label": "pessimistic", "color": "darkorange", "linestyle": "--", "marker": "s"},
-    "optimistic": {"label": "optimistic", "color": "teal", "linestyle": "-.", "marker": "^"},
-}
-_COUNTERFACTUAL_DENSITY_Y_LIMITS = (0.0, 1.0)
-
-
 def _metric_plot_limits(
     *,
     mse_y_max: float | None = None,
     variance_y_max: float | None = None,
 ) -> dict[str, tuple[float, float]]:
     limits = {
-        "mse": PLOT_AXIS_CONTRACT["pointwise_mse_y"],
-        "bias": PLOT_AXIS_CONTRACT["pointwise_bias_y"],
-        "variance": PLOT_AXIS_CONTRACT["pointwise_variance_y"],
+        "mse": (0.0, 0.75),
+        "bias": (-0.9, 0.9),
+        "variance": (0.0, 0.75),
     }
     if mse_y_max is not None:
         limits["mse"] = (limits["mse"][0], float(mse_y_max))
@@ -243,8 +233,8 @@ def plot_pointwise_metrics_by_bandwidth(
     output_dir: Path | str = Path("simulation/.cache/analysis/MSE_pseudoval_plots"),
     *,
     l_values: list[int] | None = None,
-    x_min: float = PLOT_AXIS_CONTRACT["pointwise_x"][0],
-    x_max: float = PLOT_AXIS_CONTRACT["pointwise_x"][1],
+    x_min: float = 0.05,
+    x_max: float = 2.5,
     mse_y_max: float | None = None,
     variance_y_max: float | None = None,
 ) -> list[Path]:
@@ -315,19 +305,12 @@ def plot_pointwise_metrics_by_bandwidth(
     return out_paths
 
 
-_COUNTERFACTUAL_DISTRIBUTION_MECHANISMS = (
-    ("spa", "switch_to_spa", "SPA"),
-    ("add_t1", "add_one_type1", "Add Type 1"),
-    ("add_t2", "add_one_type2", "Add Type 2"),
-)
-
-
 def plot_densities(
     density_table: pd.DataFrame | Path | str,
     output_dir: Path | str = Path("simulation/.cache/analysis/density_plots"),
     *,
-    x_min: float = PLOT_AXIS_CONTRACT["density_x"][0],
-    x_max: float = PLOT_AXIS_CONTRACT["density_x"][1],
+    x_min: float = 0.05,
+    x_max: float = 2.6,
     include_mean_density: bool = True,
     y_min: float = 0.0,
     y_max: float | None = None,
@@ -335,8 +318,8 @@ def plot_densities(
     density_df = _read_table(density_table)
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
-    contract_y = PLOT_AXIS_CONTRACT["density_y"]
-    y_limits = (float(y_min), contract_y[1] if y_max is None else float(y_max))
+    density_y_limits = (0.0, 2.0)
+    y_limits = (float(y_min), density_y_limits[1] if y_max is None else float(y_max))
 
     plot_paths: list[Path] = []
     for scenario_id, type_label, bw in _scenario_type_bandwidth_keys(density_df):
@@ -359,8 +342,8 @@ def plot_pointwise_metrics_by_sample_size(
     pointwise_table: pd.DataFrame | Path | str,
     output_dir: Path | str = Path("simulation/.cache/analysis/MSE_pseudoval_plots"),
     *,
-    x_min: float = PLOT_AXIS_CONTRACT["pointwise_x"][0],
-    x_max: float = PLOT_AXIS_CONTRACT["pointwise_x"][1],
+    x_min: float = 0.05,
+    x_max: float = 2.5,
     mse_y_max: float | None = None,
     variance_y_max: float | None = None,
 ) -> list[Path]:

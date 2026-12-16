@@ -1,6 +1,6 @@
 """Run the density settings declared in the replication notebook."""
 from __future__ import annotations
-from dataclasses import dataclass
+from dataclasses import dataclass, fields
 from pathlib import Path
 import numpy as np
 import pandas as pd
@@ -67,9 +67,33 @@ def _combine(frames: list[pd.DataFrame], columns: list[str]) -> pd.DataFrame:
     return pd.concat(nonempty, ignore_index=True).reindex(columns=columns)
 
 
+def _pooled_report_id(scenario_id, spec):
+    """Optional extra result from this experiment, never a separate scheduled job."""
+    if "matched_source" in spec or "paired_view" in spec:
+        raise ValueError("Use pooled_report on one symmetric scenario instead of matched_source/paired_view.")
+    if "pooled_report" not in spec:
+        return None
+    name = spec["pooled_report"]
+    if (not isinstance(name, str) or not name or name == scenario_id
+            or not name.replace("_", "").isalnum()):
+        raise ValueError("pooled_report must be a distinct report ID containing letters, numbers or underscores.")
+    return name
+
+
+def _validate_report_ids(scenario_specs):
+    names = []
+    for scenario_id, spec in scenario_specs.items():
+        names.append(scenario_id)
+        pooled = _pooled_report_id(scenario_id, spec)
+        if pooled is not None:
+            names.append(pooled)
+    if len(set(names)) != len(names):
+        raise ValueError("Experiments must produce distinct report IDs.")
+
+
 def scenario_runner(scenario_id, spec, L, bandwidth_scalar, n_sims, seed_start,
-                    n_jobs, progress_every, paired_samples):
-    """Estimate and summarize one density setting."""
+                    n_jobs, progress_every):
+    """Run one setting, returning both reports when pooled_report is specified."""
     scenario_meta = _scenario_meta_from_spec(scenario_id, spec)
     scenario_meta.update(
         {
@@ -79,29 +103,42 @@ def scenario_runner(scenario_id, spec, L, bandwidth_scalar, n_sims, seed_start,
         }
     )
     seeds = list(range(int(seed_start), int(seed_start) + int(n_sims)))
-    # Matched arms use the same draws and fitted curves.
-    source = spec.get("matched_source", spec)
-    source_id = source["meta"]["setting"] if "matched_source" in spec else scenario_id
-    key = (source_id, L, bandwidth_scalar)
-    paired = paired_samples.setdefault(key, []) if "paired_view" in spec else None
+    pooled_report = _pooled_report_id(scenario_id, spec)
     sim_out = run_simulation(
-        source["dgp"],
-        source["make_estimator"],
+        spec["dgp"],
+        spec["make_estimator"],
         L=int(L),
         I=scenario_meta["total_bidders"],
         n_sims=int(n_sims),
         seeds=seeds,
-        sample_kwargs=source.get("sample_kwargs"),
-        fit_kwargs=source.get("fit_kwargs"),
+        sample_kwargs=spec.get("sample_kwargs"),
+        fit_kwargs=spec.get("fit_kwargs"),
         true_density=spec.get("true_density"),
         n_jobs=int(n_jobs),
         progress_every=int(progress_every),
         bandwidth_scalar=float(bandwidth_scalar),
-        paired_view=spec.get("paired_view"),
-        paired_draws=paired,
+        paired_pool=pooled_report is not None,
     )
-    if spec.get("paired_view") == "split":
-        paired_samples.pop(key)
+    if pooled_report is None:
+        return _build_report_tables(sim_out, scenario_id, scenario_meta, L, bandwidth_scalar)
+
+    # The generating DGP remains two-group; only the pooled report has one type.
+    pooled_meta = dict(scenario_meta, setting=pooled_report, scenario_id=pooled_report,
+                       is_heterogeneous=False, group_distributions_identical=False,
+                       n1=scenario_meta["total_bidders"], n2=0, cdf_family_type2=np.nan)
+    reports = [
+        _build_report_tables(sim_out["split"], scenario_id, scenario_meta, L, bandwidth_scalar),
+        _build_report_tables(sim_out["pooled"], pooled_report, pooled_meta, L, bandwidth_scalar),
+    ]
+    return ScenarioTables(**{
+        field.name: _combine([getattr(report, field.name) for report in reports],
+                             list(getattr(reports[0], field.name).columns))
+        for field in fields(ScenarioTables)
+    })
+
+
+def _build_report_tables(sim_out, scenario_id, scenario_meta, L, bandwidth_scalar):
+    """Apply the existing table schema to one estimate's summary."""
     summary = pd.DataFrame(
         scenario_metric_records(
             sim_out=sim_out,
@@ -132,11 +169,11 @@ def scenario_runner(scenario_id, spec, L, bandwidth_scalar, n_sims, seed_start,
 def scenario_orchestrator(*, scenario_specs, scenario_settings, n_sims, seed_start,
                           n_jobs, progress_every, analysis_root):
     """Run the paper's explicit (auction count, bandwidth) pairs for each scenario."""
+    _validate_report_ids(scenario_specs)
     if set(scenario_settings) != set(scenario_specs):
         raise ValueError("scenario_settings must specify exactly the selected scenarios.")
-    planned = scenario_settings
     validated = {}
-    for name, pairs in planned.items():
+    for name, pairs in scenario_settings.items():
         checked = []
         try:
             for size, bandwidth in pairs:
@@ -152,12 +189,11 @@ def scenario_orchestrator(*, scenario_specs, scenario_settings, n_sims, seed_sta
             raise ValueError(f"{name} requires distinct (positive integer L, positive finite bandwidth) pairs.") from exc
         validated[name] = checked
 
-    paired_samples = {}
     collected = {"summary": [], "pointwise": [], "density": []}
     for scenario_id, spec in scenario_specs.items():
         for size, bandwidth in validated[scenario_id]:
             tables = scenario_runner(scenario_id, spec, size, bandwidth, int(n_sims), int(seed_start),
-                                     int(n_jobs), int(progress_every), paired_samples)
+                                     int(n_jobs), int(progress_every))
             for name in collected:
                 collected[name].append(getattr(tables, name))
     folder = Path(analysis_root) / "simulation_csvs"

@@ -52,11 +52,11 @@ def population_references(dgp):
     for name, (n1, n2) in compositions.items():
         spa[name] = dgp.a + quad(lambda v: 1-_second_cdf(float(dgp.dgp1.F(v)),
             float(dgp.dgp2.F(v)), n1, n2), dgp.a, dgp.b, epsabs=1e-11)[0]
-    x, weights = roots_legendre(500)
+    x, weights = roots_legendre(1000)  # 1,000 nodes per group: 1,000,000 bid pairs.
     z, weights = (x+1)/2, weights/2
     bids1 = np.asarray(dgp.bidOne(dgp.dgp1.F_inv(z**(1/dgp.n1))))
     bids2 = np.asarray(dgp.bidTwo(dgp.dgp2.F_inv(z**(1/dgp.n2))))
-    fpa = float(weights @ np.maximum(bids1[:, None], bids2[None, :]) @ weights)
+    fpa = float(weights @ np.maximum(bids1[:, None], bids2[None, :]) @ weights)  # Numerical bid functions require numerical revenue integration.
     return {"support": [dgp.a, dgp.b], "compositions": compositions, "spa": spa, "fpa": fpa,
             "dgp_converged": True, "first_step_bandwidth": "1.06 * sd(winning bids) * L**(-1/5)",
             "first_step_grid": "max(10000,L)", "bid_retention": "sample bandwidth trimming only",

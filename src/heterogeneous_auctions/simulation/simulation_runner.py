@@ -212,6 +212,13 @@ def _aggregate_meta_runs(meta_runs: list[dict]) -> dict:
     return out
 
 
+def _validate_pooled_experiment(dgp, sample_kwargs, fit_kwargs, *, counterfactual=False):
+    if (not getattr(dgp, "symmetric_equilibrium", False)
+            or not sample_kwargs.get("winner_only") or not fit_kwargs.get("winner_only")
+            or counterfactual):
+        raise ValueError("Pooling requires a symmetric, winner-only two-group density experiment.")
+
+
 def run_sim(
     dgp,
     make_estimator,
@@ -232,6 +239,8 @@ def run_sim(
     """
     sample_kwargs = dict(sample_kwargs or {})
     fit_args = dict(fit_kwargs or {})
+    if paired_pool:
+        _validate_pooled_experiment(dgp, sample_kwargs, fit_args)
     bandwidth_scalar = float(bandwidth_scalar)
     if not np.isfinite(bandwidth_scalar) or bandwidth_scalar <= 0:
         raise ValueError("bandwidth_scalar must be a finite positive number.")
@@ -280,8 +289,8 @@ def run_sim(
         # One homogeneous auction sample, two treatments of the winner labels.
         # The one-active-type case uses exactly the split fit's empirical ranks.
         # Both reporting views use these same fitted curves.
-        if not (is_multi_type and dgp.symmetric_equilibrium and fit_args.get("winner_only")):
-            raise ValueError("Pooling requires a symmetric, winner-only two-group density experiment.")
+        if not is_multi_type:
+            raise ValueError("Pooling requires a two-type estimator.")
         bids = data["winning_bid"].to_numpy()
         pooled = make_estimator()
         args = dict(fit_args, n1=int(I), n2=0, bid_interior_bounds=None)
@@ -316,13 +325,12 @@ def run_simulation(
     n_jobs: int = 1,
     progress_every: int = 10,
     true_density=None,
-    paired_view: str | None = None,
-    paired_draws: list | None = None,
+    paired_pool: bool = False,
 ):
     """Fit each seed and aggregate density estimates and errors.
 
-    Pooled and split homogeneous estimates share the same in-memory draws.
-    Other settings are computed independently from their declared seeds.
+    With paired_pool=True, fit each sample both ways and return summaries
+    under "pooled" and "split". Ordinary runs return one summary.
     """
     if seeds is None:
         seeds = range(1, n_sims + 1)
@@ -334,6 +342,8 @@ def run_simulation(
     seeds.sort()
     sample_kwargs = dict(sample_kwargs or {})
     fit_kwargs = dict(fit_kwargs or {})
+    if paired_pool:
+        _validate_pooled_experiment(dgp, sample_kwargs, fit_kwargs)
     run_outputs = []
     total = len(seeds)
 
@@ -353,7 +363,7 @@ def run_simulation(
             sample_kwargs=sample_kwargs,
             fit_kwargs=fit_kwargs,
             bandwidth_scalar=bandwidth_scalar,
-            paired_pool=paired_view is not None,
+            paired_pool=paired_pool,
         )
 
     def _compute_seed_batch(seed_batch: list[int]) -> list[dict]:
@@ -363,18 +373,29 @@ def run_simulation(
             futures = [executor.submit(_run_one, seed) for seed in seed_batch]
             return [future.result() for future in as_completed(futures)]
 
-    if paired_view not in {None, "pooled", "split"}:
-        raise ValueError("Unknown matched density view.")
-    if paired_draws:
-        run_outputs = paired_draws
-    else:
-        for start in range(0, total, 50):
-            run_outputs.extend(_compute_seed_batch(seeds[start:start + 50]))
-            _maybe_report(len(run_outputs))
-        run_outputs.sort(key=lambda item: int(item["seed"]))
-        if paired_draws is not None:
-            paired_draws.extend(run_outputs)
+    for start in range(0, total, 50):
+        run_outputs.extend(_compute_seed_batch(seeds[start:start + 50]))
+        _maybe_report(len(run_outputs))
+    run_outputs.sort(key=lambda item: int(item["seed"]))
 
+    if paired_pool:
+        return {
+            variant: _aggregate_simulations(
+                run_outputs, dgp, true_density=(
+                    _resolve_true_density_for_type(true_density, 1) if variant == "pooled" else true_density
+                ), percentiles=percentiles, variant=variant,
+            )
+            for variant in ("pooled", "split")
+        }
+    return _aggregate_simulations(
+        run_outputs, dgp, true_density=true_density, percentiles=percentiles,
+    )
+
+
+def _aggregate_simulations(
+    run_outputs, dgp, *, true_density, percentiles, variant=None,
+):
+    """Summarize already fitted seed records; never sample, fit or load batches."""
     curves = []
     interior_lows = []  #the grid value that is not trimmed for each simulation
     interior_highs = []
@@ -384,14 +405,14 @@ def run_simulation(
         x = np.asarray(run_out["x"], dtype=float)
         y = np.asarray(run_out["y"], dtype=float)
         meta = dict(run_out.get("meta", {}))
-        if paired_view:
+        if variant:
             if y.shape != (3, len(x)) or "paired_meta" not in run_out:
                 raise ValueError("Incomplete paired winner-only density estimates.")
-            if paired_view == "pooled":
+            if variant == "pooled":
                 y, meta = y[2], run_out["paired_meta"]
             else:
                 y = y[:2]
-        multi_type = multi_type or (paired_view != "pooled" and bool(run_out.get("is_multi_type", False)))
+        multi_type = multi_type or (variant != "pooled" and bool(run_out.get("is_multi_type", False)))
         curves.append((x, y))
         interior = run_out.get("interior_interval")
         if interior is not None:

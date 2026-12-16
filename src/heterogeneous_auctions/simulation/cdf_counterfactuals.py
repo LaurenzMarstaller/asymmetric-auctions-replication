@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from typing import Any, Mapping
 
 import numpy as np
-from scipy.special import betainc
+from scipy.stats import binom
 
 
 CDF_METHODS = (
@@ -222,50 +222,54 @@ def complete_cdf_distribution(primitive_cdf, *, method: str, support):
     return _complete_atoms(values, masses, method=method, support=support)
 
 
-def expected_spa_revenue_from_atoms(distribution1, distribution2, *, n1, n2) -> float:
-    """Exactly integrate the second-highest CDF between its finite jumps.
+def _second_highest_probabilities(distribution1, distribution2, x, *, n1, n2):
+    """Return P(second-highest <= x) and P(second-highest > x).
 
-    The two primitive distributions can have different supports. This also
-    handles singleton supports and atoms shared by several bidders (ties).
+    Within type j, the number of values above x is Binomial(n_j, tail_prob_j).
+    Compute both tails directly to preserve probabilities close to zero.
+    """
+    cdf1, cdf2 = distribution1.cdf(x), distribution2.cdf(x)
+    tail_prob1, tail_prob2 = distribution1.survival(x), distribution2.survival(x)
+    # At most one bidder exceeds x: none, one from type 1, or one from type 2.
+    second_highest_cdf = cdf1**n1 * cdf2**n2
+    if n1:
+        second_highest_cdf += n1 * tail_prob1 * cdf1**(n1 - 1) * cdf2**n2
+    if n2:
+        second_highest_cdf += n2 * tail_prob2 * cdf2**(n2 - 1) * cdf1**n1
+
+    # At least two exceed x, split into disjoint cases by the type-1 count.
+    # sf(k) means P(count > k); pmf(k) means P(count == k).
+    second_highest_survival = (
+        binom.sf(1, n1, tail_prob1)  # At least two from type 1.
+        + binom.pmf(1, n1, tail_prob1) * binom.sf(0, n2, tail_prob2)
+        + binom.pmf(0, n1, tail_prob1) * binom.sf(1, n2, tail_prob2)
+    )
+    return second_highest_cdf, second_highest_survival
+
+
+def expected_spa_revenue_from_atoms(distribution1, distribution2, *, n1, n2) -> float:
+    """Integrate the expected second-highest value exactly between atom locations.
+
+    Both probabilities are constant on each interval between knots. Integrate
+    survival above zero and subtract the CDF integral below zero. This handles
+    different supports, negative values, ties, and an absent bidder type.
     """
     n1, n2 = _bidder_counts(n1, n2)
     knots = np.unique(np.r_[distribution1.values, distribution2.values, 0.0])
     if knots.size == 1:
         return 0.0
-    # Right-continuous levels at left knots are constant on [k_i,k_{i+1}).
-    # No endpoint quadrature weights or numerically fragile midpoints occur.
-    p, q = distribution1.cdf(knots[:-1]), distribution2.cdf(knots[:-1])
-    upper1, upper2 = distribution1.survival(knots[:-1]), distribution2.survival(knots[:-1])
-    second = p**n1 * q**n2
-    if n1:
-        second += n1 * upper1 * p**(n1 - 1) * q**n2
-    if n2:
-        second += n2 * upper2 * q**(n2 - 1) * p**n1
-
-    def exceedance_probabilities(tail, count):
-        if count == 0:
-            return np.ones_like(tail), np.zeros_like(tail), np.zeros_like(tail), np.zeros_like(tail)
-        with np.errstate(divide="ignore"):
-            log_below = np.log1p(-tail)
-        none = np.exp(count * log_below)
-        at_least_one = -np.expm1(count * log_below)
-        exactly_one = tail if count == 1 else count * tail * np.exp((count - 1) * log_below)
-        at_least_two = np.zeros_like(tail) if count == 1 else betainc(2, count - 1, tail)
-        return none, exactly_one, at_least_one, at_least_two
-
-    zero1, one1, _, two1 = exceedance_probabilities(upper1, n1)
-    _, _, any2, two2 = exceedance_probabilities(upper2, n2)
-    # Disjoint events for >=2 exceedances. Subtracting the second CDF from
-    # one loses rare upper-tail events, whose revenue can matter at huge values.
-    survival = two1 + one1 * any2 + zero1 * two2
+    left_endpoints = knots[:-1]
+    second_highest_cdf, second_highest_survival = _second_highest_probabilities(
+        distribution1, distribution2, left_endpoints, n1=n1, n2=n2,
+    )
     with np.errstate(over="raise", invalid="raise"):
         try:
             widths = np.diff(knots)
-            positive = knots[:-1] >= 0
+            positive = left_endpoints >= 0
             # Split the expectation at zero. This also avoids cancellation of
             # a very negative support minimum against a huge survival integral.
-            positive_terms = widths[positive] * np.clip(survival[positive], 0.0, 1.0)
-            negative_terms = widths[~positive] * np.clip(second[~positive], 0.0, 1.0)
+            positive_terms = widths[positive] * np.clip(second_highest_survival[positive], 0.0, 1.0)
+            negative_terms = widths[~positive] * np.clip(second_highest_cdf[~positive], 0.0, 1.0)
             revenue = float(np.sum(positive_terms, dtype=np.longdouble)
                             - np.sum(negative_terms, dtype=np.longdouble))
         except FloatingPointError as exc:
