@@ -15,11 +15,13 @@ replication_asymmetric_auctions/
 ├── src/heterogeneous_auctions/     # estimator, simulation and output helpers
 ├── simulation/
 │   ├── simulation.ipynb
+│   ├── intermediate/              # calculated simulation results and plots
 │   └── output/                    # simulation figures, tables and numbers
 └── empirical/
     ├── empirical.ipynb
     ├── data-sources.json
     ├── data/                      # downloaded TED data
+    ├── intermediate/              # calculated empirical results and plots
     └── output/                    # empirical figures, tables and numbers
 ```
 
@@ -58,8 +60,9 @@ and one `paper_numbers.csv` with paper location, quantity, setting and full-prec
 | `empirical/output/` | `figure_5.png`, `figure_7.png`, `figure_8.png`, `figure_9.png` | `table_2.csv`, `table_3.csv`, `table_4.csv` |
 
 The simulation's final cell also copies the numbered figures. Underlying statistics
-remain in `simulation/.cache/analysis/`, including the density plots in `density_plots/`.
-The empirical export also creates `results.html`, `numbers.csv` and `files.csv`
+remain in `simulation/intermediate/`, including the density plots in `density_plots/`.
+The empirical notebook displays the quoted numbers and Tables 2–4 directly.
+Its export also creates `numbers.csv` and `files.csv`
 to index its files and label reported numbers, and copies supporting numerical
 estimates to `empirical/output/estimates/`.
 
@@ -76,4 +79,4 @@ using three workers on a machine with 10 logical CPUs and 16 GiB RAM. Allow 10 G
 free disk space. Installation and initial downloads require internet access.
 The tested platform is macOS arm64. Recreate `.venv` if the folder is moved or renamed.
 
-Intermediate estimates are kept in each notebook's `.cache/` folder. Data, caches and generated outputs are excluded from Git.
+Intermediate estimates are kept in each notebook's `intermediate/` folder. Data, intermediate results and generated outputs are excluded from Git.

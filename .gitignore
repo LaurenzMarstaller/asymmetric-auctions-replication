@@ -1,9 +1,9 @@
 # Downloads, calculated results and local environments
 empirical/data/
 empirical/output/
-empirical/.cache/
+empirical/intermediate/
 simulation/output/
-simulation/.cache/
+simulation/intermediate/
 .venv/
 *.egg-info/
 build/

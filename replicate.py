@@ -13,7 +13,8 @@ def execute_notebook(path):
     for cell in json.loads(path.read_text())["cells"]:
         if cell["cell_type"] == "code":
             print(f"{path}: {cell['id']}", flush=True)
-            exec(compile("".join(cell["source"]), f"{path}:{cell['id']}", "exec"), scope)
+            source = shell.input_transformer_manager.transform_cell("".join(cell["source"]))
+            exec(compile(source, f"{path}:{cell['id']}", "exec"), scope)
 
 
 if __name__ == "__main__":

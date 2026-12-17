@@ -230,7 +230,7 @@ def _scenario_type_bandwidth_keys(table: pd.DataFrame) -> list[tuple[str, str, f
 
 def plot_pointwise_metrics_by_bandwidth(
     pointwise_table: pd.DataFrame | Path | str,
-    output_dir: Path | str = Path("simulation/.cache/analysis/MSE_pseudoval_plots"),
+    output_dir: Path | str = Path("simulation/intermediate/MSE_pseudoval_plots"),
     *,
     l_values: list[int] | None = None,
     x_min: float = 0.05,
@@ -307,7 +307,7 @@ def plot_pointwise_metrics_by_bandwidth(
 
 def plot_densities(
     density_table: pd.DataFrame | Path | str,
-    output_dir: Path | str = Path("simulation/.cache/analysis/density_plots"),
+    output_dir: Path | str = Path("simulation/intermediate/density_plots"),
     *,
     x_min: float = 0.05,
     x_max: float = 2.6,
@@ -340,7 +340,7 @@ def plot_densities(
 
 def plot_pointwise_metrics_by_sample_size(
     pointwise_table: pd.DataFrame | Path | str,
-    output_dir: Path | str = Path("simulation/.cache/analysis/MSE_pseudoval_plots"),
+    output_dir: Path | str = Path("simulation/intermediate/MSE_pseudoval_plots"),
     *,
     x_min: float = 0.05,
     x_max: float = 2.5,

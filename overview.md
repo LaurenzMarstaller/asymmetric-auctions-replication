@@ -93,7 +93,7 @@ density recovery.
 
 ## Results
 
-The simulation runners save numerical results under `simulation/.cache/analysis/`.
+The simulation runners save numerical results under `simulation/intermediate/`.
 The subsequent plotting and statistics functions consume those results without
 rerunning estimation:
 
@@ -110,12 +110,12 @@ but simulation and numerical estimation do not depend on it. Statistics are
 calculated from numerical results, not from plots. Importing these functions in
 the first code cell does not execute them; the notebook calls them after the runs.
 
-Both notebooks keep intermediate results in `.cache/`. The simulation's “Numbers
+Both notebooks keep intermediate results in `intermediate/`. The simulation's “Numbers
 used in the paper” cell displays Table 1 and the other reported statistics,
 including error shares and kernel constants. Its export cell saves `table_1.csv`
 and `paper_numbers.csv` (paper location, quantity, setting, value) at full precision and copies
 figures under their paper filenames. Underlying simulation statistics remain in
-`.cache/analysis/`. The empirical notebook
+`intermediate/`. The empirical notebook
 uses [save_results.py](src/heterogeneous_auctions/save_results.py) to export its
 figures, tables and labeled numbers. See [README.md](README.md) for running the
 replication and locating the outputs.
