@@ -35,9 +35,9 @@ def _get_pyplot():
     return plt
 
 
-def _save_figure(fig, out_path: Path, *, top: float = 0.96) -> None:
+def _save_figure(fig, out_path: Path, *, top: float = 0.96, bottom: float = 0.13) -> None:
     """Save every diagnostic on the same 1800 x 1080 pixel canvas."""
-    fig.subplots_adjust(left=0.12, right=0.96, bottom=0.13, top=float(top))
+    fig.subplots_adjust(left=0.12, right=0.96, bottom=float(bottom), top=float(top))
     fig.savefig(
         out_path,
         dpi=_STANDARD_DPI,
@@ -200,12 +200,14 @@ def _plot_density_for_setting(
         ax.set_xlim(float(x_min), float(x_max))
         if y_limits is not None:
             ax.set_ylim(*y_limits)
-        ax.set_xlabel("(Pseudo) Valuation")
-        ax.set_ylabel("Density")
-        ax.legend()
+        # Keep labels readable when these panels are reduced into a 2x2 figure.
+        ax.set_xlabel("(Pseudo) Valuation", fontsize=26)
+        ax.set_ylabel("Density", fontsize=26)
+        ax.tick_params(axis="both", labelsize=23)
+        ax.legend(fontsize=22)
 
         out_path = output_dir / f"density_{slug}_L{int(l_val)}_bw{float(bandwidth_scalar):g}.png"
-        _save_figure(fig, out_path)
+        _save_figure(fig, out_path, bottom=0.17)
         plt.close(fig)
         out_paths.append(out_path)
     return out_paths
